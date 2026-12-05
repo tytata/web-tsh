@@ -1,5 +1,6 @@
 .env
 .env.local
+.env.linux
 .venv/
 __pycache__/
 *.py[cod]

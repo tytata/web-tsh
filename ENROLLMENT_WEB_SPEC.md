@@ -161,6 +161,11 @@ states clear and sequential.
 - Provide a Docker Compose setup with a Caddy reverse proxy that serves the app
   over HTTPS for a configured public domain. The domain must be configured
   externally, and Caddy must be able to obtain and renew its HTTPS certificate.
+- Also support deploying the web app beside an existing Linux Docker deployment
+  whose Caddy already owns the public HTTP/HTTPS ports. In this mode, run only
+  the web service, attach it to the existing Caddy network, and use that Caddy
+  as the public reverse proxy. Do not start a second Caddy or publish the web
+  app's port on the host.
 - The application itself must not claim to provision a public domain or cloud
   host.
 
@@ -268,6 +273,33 @@ states clear and sequential.
 22. The launcher does not remove or recreate persistent Docker volumes during
     normal deployment or updates. SQLite data, uploaded templates, and Caddy
     certificate/configuration data remain available across container rebuilds.
+23. A Linux deployment launcher verifies Docker Engine and the Compose plugin
+    are available and does not install or modify system packages. It creates
+    deployment configuration only when absent, generates a strong
+    `APP_SECRET_KEY`, prompts for the initial admin password without echoing or
+    logging it, and does not overwrite existing configuration.
+24. Linux deployment can target an existing Caddy Compose deployment using a
+    configured path to its Compose file. It starts the web service on the
+    existing external Caddy network, waits for the web health check, and does
+    not start another Caddy or expose the web port on the host. The web
+    container's internal port 8000 may match the API container's internal port
+    8000 because they are separate containers; Caddy routes to them by service
+    name (`web:8000` and `api:8000`).
+25. For the existing Caddy configuration, the Linux launcher updates only the
+    default HTTPS site's upstream from `web:3000` to `web:8000` on the private
+    Docker network. Users reach the new web app at
+    `https://hoctruongsinhhoc.ddns.net/` on the default HTTPS port, without a
+    port suffix. The existing public legacy URL
+    `https://hoctruongsinhhoc.ddns.net:8000/` remains unchanged; the launcher
+    preserves the existing API site on Caddy port 8443 and does not change any
+    host or router port forwarding used by the legacy service.
+26. Before applying the Caddy change, the launcher preserves the original
+    configuration, validates the updated Caddyfile, and reloads the running
+    Caddy service only after the web health check succeeds. If validation or
+    reload fails, it restores the original Caddyfile and reports the failure;
+    it must not report a successful deployment.
+27. Linux deployment updates and restarts preserve existing app, Caddy, and
+    web data volumes. Normal deployment must not remove persistent volumes.
 
 ## Deployment configuration
 
@@ -282,6 +314,29 @@ states clear and sequential.
 - Provide a Windows `.bat` deployment entry point for the existing Docker
   Compose deployment. It may use a companion PowerShell helper for secure
   prompts and Windows startup integration.
+- Provide a Linux Bash deployment entry point for an existing Docker Engine
+  host. It must check that Docker Compose is available and must not install
+  packages or start a second public reverse proxy.
+- Linux deployment must accept the path to the existing Caddy Compose file as
+  configuration rather than hard-coding a machine-specific filesystem path.
+  The web service must join the external Docker network used by that Caddy
+  service and remain private from host-published ports. Its internal port 8000
+  may match the API container's internal port 8000; Caddy distinguishes them
+  by service name (`web:8000` versus `api:8000`).
+- When integrating with the existing Caddyfile, change only the default HTTPS
+  site's `web:3000` upstream to `web:8000` on the private Docker network.
+  Preserve the existing public legacy URL
+  `https://hoctruongsinhhoc.ddns.net:8000/`, the API site and its Caddy port
+  8443 routing, and any host/router port forwarding used by the legacy
+  service. The new web app is served at the configured domain on default HTTPS
+  port 443, with no port suffix. Preserve the existing Caddy domain, TLS state,
+  and certificate volumes.
+- Start and health-check the web service before changing Caddy routing. Keep a
+  recoverable copy of the original Caddyfile; validate the updated config
+  before reload, and restore the original config if validation or reload fails.
+- Do not write the initial admin password to `.env`, shell history, or logs.
+  Clear the bootstrap password from the running container environment after
+  the initial account has been created, without changing an existing password.
 - If Docker Desktop is missing, offer installation through `winget` and require
   confirmation before installing software. If `winget` is unavailable or
   installation requires administrator approval, WSL 2 setup, or a restart,

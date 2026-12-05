@@ -153,6 +153,61 @@ cho domain công khai. Máy phải có DNS trỏ domain về máy chủ và cho 
 `Enrollment Workbook Docker`. Docker Desktop, Internet và máy chủ vẫn cần hoạt
 động để website công khai truy cập được.
 
+### Deploy web trên Linux cạnh Caddy đang chạy
+
+Chế độ này dùng Docker Engine và Caddy hiện có trên Linux; không chạy Caddy
+thứ hai và không cài thêm package hệ thống. Caddy hiện có phải đang chạy bằng
+Docker Compose, có service tên `caddy`, mount file `Caddyfile` cùng thư mục với
+Compose file, và có thể truy cập network Docker của service mới.
+
+Chạy tại thư mục dự án web:
+
+```bash
+chmod +x ./deploy-linux.sh
+./deploy-linux.sh --caddy-compose "/đường/dẫn/arcgis-auth-core-service/docker-compose.yml"
+```
+
+Launcher lưu đường dẫn Compose Caddy vào `.env.linux`. Sau lần chạy đầu,
+các lần deploy lại sau khi cập nhật code chỉ cần:
+
+```bash
+./deploy-linux.sh
+```
+
+Launcher kiểm tra Docker, Compose và Caddy, rồi tự tìm network đang dùng bởi
+Caddy. Nếu Caddy tham gia nhiều network, chỉ định network dùng chung với web:
+
+```bash
+CADDY_NETWORK="tên-network-caddy" \
+  ./deploy-linux.sh --caddy-compose "/đường/dẫn/arcgis-auth-core-service/docker-compose.yml"
+```
+
+Lần đầu, launcher tạo `.env.linux` với quyền riêng tư và sinh
+`APP_SECRET_KEY`; mật khẩu admin khởi tạo được nhập qua prompt ẩn, không ghi vào
+file hoặc log. Để trống mật khẩu nếu SQLite đã có tài khoản admin. Sau khi
+khởi tạo, launcher tạo lại container để xóa mật khẩu bootstrap khỏi môi trường
+đang chạy.
+
+Web chạy nội bộ trên `web:8000` trong Docker network; cổng này không được mở ra
+host. Launcher chờ web khỏe rồi sao lưu Caddyfile, đổi upstream của trang chính
+từ `web:3000` sang `web:8000`, kiểm tra cấu hình và reload Caddy. Nếu kiểm tra
+hoặc reload thất bại, launcher phục hồi cấu hình cũ. Bản sao lưu được giữ lại
+và đường dẫn được in ra sau khi deploy.
+
+Sau khi deploy, truy cập web mới tại `https://hoctruongsinhhoc.ddns.net/`
+không cần ghi port. URL service cũ
+`https://hoctruongsinhhoc.ddns.net:8000/` và các route API hiện có được giữ
+nguyên. Launcher không thay đổi cấu hình port forwarding của host/router.
+
+Kiểm tra service và log:
+
+```bash
+docker compose --project-name enrollment-web-linux \
+  --env-file ./.env.linux -f ./docker-compose.linux.yml ps
+docker compose --project-name enrollment-web-linux \
+  --env-file ./.env.linux -f ./docker-compose.linux.yml logs -f web
+```
+
 ### Cấu hình hoặc deploy thủ công
 
 Nếu không dùng launcher, cần có Docker Engine với Compose v2. Tạo `.env` từ
@@ -220,6 +275,13 @@ docker compose down
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 node --check .\webapp\static\app.js
+```
+
+Linux deployment launcher test:
+
+```bash
+bash -n ./deploy-linux.sh
+bash ./tests/test_deploy_linux.sh
 ```
 
 Kiểm thử tích hợp với Excel trên Windows chỉ chạy khi máy đã cài Microsoft
