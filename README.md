@@ -1,39 +1,41 @@
-# Ứng dụng web tạo workbook học viên
+# Ứng dụng tạo workbook học viên
 
-Ứng dụng web có đăng nhập, dùng để tạo workbook Excel gồm bốn trang tính từ
-file phản hồi và ảnh học viên. Ứng dụng giữ định dạng của workbook mẫu và đặt
-ảnh theo kiểu Excel **Place in Cell**.
+Ứng dụng Flask có đăng nhập, tạo workbook Excel bốn trang tính từ workbook
+phản hồi và ảnh học viên. Ứng dụng giữ định dạng template và đặt ảnh theo kiểu
+Excel **Place in Cell**. Bộ tạo workbook cũng có thể chạy độc lập bằng dòng
+lệnh.
 
-## Cấu trúc mã nguồn
+## Cấu trúc dự án
 
 ```text
-project/
-|-- create_enrollment_excel.py       # Bộ tạo workbook dùng chung cho CLI và web
+.
+|-- create_enrollment_excel.py       # Bộ tạo workbook dùng chung cho web và CLI
 |-- webapp/
-|   |-- app.py                       # Flask, đăng nhập, API, tác vụ và SQLite
-|   |-- run_local.py                 # Chạy web app trên localhost Windows
-|   |-- templates/
-|   |   `-- index.html               # Giao diện web
+|   |-- app.py                       # Flask, xác thực, API, SQLite và tác vụ
+|   |-- run_local.py                 # Chạy web app trên localhost
+|   |-- templates/index.html         # Giao diện
 |   `-- static/
-|       |-- app.js                   # Gửi biểu mẫu và theo dõi tác vụ
+|       |-- app.js                   # Tải tệp, theo dõi tác vụ và lưu kết quả
 |       `-- styles.css               # Kiểu giao diện
-|-- scripts/
-|   `-- set_admin_password.py        # Đổi mật khẩu admin
-|-- tests/
-|   |-- test_create_enrollment_excel.py
-|   `-- test_web_app.py
-|-- ENROLLMENT_EXCEL_SPEC.md         # Đặc tả bộ tạo workbook
-|-- ENROLLMENT_WEB_SPEC.md           # Đặc tả ứng dụng web
-|-- requirements.txt                # Thư viện Python
+|-- scripts/set_admin_password.py    # Đổi mật khẩu admin
+|-- tests/                           # Kiểm thử workbook, web và launcher Linux
+|-- input/                           # Dữ liệu ảnh mẫu; không cần cho Docker image
+|-- input-template/                  # Workbook mẫu; không cần cho Docker image
+|-- deploy.bat                       # Điểm vào deploy Windows
+|-- deploy.ps1                       # Cài đặt và deploy Windows
+|-- deploy-linux.sh                  # Deploy cạnh Caddy hiện có trên Linux
+|-- docker-compose.yml               # App và Caddy trên cùng máy chủ
+|-- docker-compose.linux.yml         # Chỉ service web, dùng network Caddy có sẵn
 |-- Dockerfile
-|-- docker-compose.yml
-`-- Caddyfile                       # Reverse proxy HTTPS
+|-- Caddyfile
+|-- requirements.txt
+|-- ENROLLMENT_EXCEL_SPEC.md         # Đặc tả tạo workbook
+`-- ENROLLMENT_WEB_SPEC.md           # Đặc tả ứng dụng web
 ```
 
-Web app gọi bộ tạo workbook ở thư mục gốc; cùng chức năng cũng có thể chạy
-độc lập bằng CLI. Các thư mục `.venv`, `input`, `input-template`, `local-data`
-và `output-test` là môi trường hoặc dữ liệu cục bộ, không phải mã nguồn. Không
-xóa `local-data` nếu cần giữ database và tác vụ đã tải lên.
+Không xóa `local-data` nếu cần giữ cơ sở dữ liệu, template thư viện hoặc tác vụ
+đã tải lên. Các file `.env*` chứa cấu hình riêng tư; không chia sẻ hoặc đưa lên
+Git.
 
 ## Chạy ứng dụng web trên Windows (localhost)
 
@@ -55,9 +57,15 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 
 Không chia sẻ hoặc đưa `.env.local` lên Git.
 
-### 2. Cài thư viện
+### 2. Tạo môi trường Python và cài thư viện
 
-Nếu môi trường `.venv` đã được tạo, cài các thư viện của dự án bằng lệnh:
+Nếu chưa có môi trường ảo `.venv`, tạo môi trường tại thư mục dự án:
+
+```powershell
+py -m venv .venv
+```
+
+Cài các thư viện của dự án:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt

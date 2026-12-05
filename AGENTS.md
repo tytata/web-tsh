@@ -1,130 +1,207 @@
-﻿# AI Development Instructions
+# Hướng dẫn AI phát triển
 
-These instructions apply to work in this repository.
+Các hướng dẫn này áp dụng cho công việc trong kho mã.
 
-## 1. General principles
-- Minimize unnecessary context consumption and AI credit usage without compromising code quality.
-- Inspect the repository structure and files directly relevant to the current task first.
-- Do not rescan the entire repository when the relevant modules have already been identified.
-- Search relevant project files for missing information before asking the user.
-- Treat approved specifications as the source of truth for expected system behavior.
+## 1. Nguyên tắc chung
 
-## 2. Mandatory workflow for every new task
-1. Analyze the task and inspect the relevant files, specifications, tests, and documentation.
-2. Briefly report the current state or likely root cause, proposed files to change, implementation plan, and targeted tests.
-3. **Stop and wait for the user's explicit approval before modifying any files.**
-4. After approval, implement only the agreed scope.
-5. Run focused tests first, then broader integration tests when justified.
-6. Report changes, test results, and remaining issues concisely.
+- Hạn chế sử dụng ngữ cảnh và tài nguyên AI không cần thiết, nhưng không làm
+  giảm chất lượng mã.
+- Trước tiên, kiểm tra cấu trúc kho mã và các tệp liên quan trực tiếp đến yêu
+  cầu hiện tại.
+- Không quét lại toàn bộ kho mã khi đã xác định được các mô-đun liên quan.
+- Tìm thông tin còn thiếu trong tệp của dự án trước khi hỏi người dùng.
+- Xem các đặc tả đã được duyệt là nguồn chuẩn cho hành vi mong đợi của hệ
+  thống.
 
-## 3. Specification-First Development (Mandatory)
+## 2. Quy trình bắt buộc cho mỗi yêu cầu mới
 
-### 3.1 Core principles
-- Every new feature or behavior-changing task MUST follow a specification-first workflow.
-- Review existing specifications before proposing new ones; reuse the project's established structure and terminology.
-- Do not implement a feature directly from a user prompt before the relevant specification has been reviewed and explicitly approved.
-- Keep specifications, code, tests, API/data contracts, and relevant user-facing documentation consistent.
-- Do not invent requirements or silently make product/business decisions for the user.
+1. Phân tích yêu cầu và kiểm tra các tệp liên quan, đặc tả, kiểm thử và tài
+   liệu.
+2. Tóm tắt ngắn gọn hiện trạng hoặc nguyên nhân có khả năng nhất, các tệp dự
+   kiến sửa, kế hoạch thực hiện và kiểm thử có mục tiêu.
+3. **Dừng và chờ người dùng xác nhận rõ ràng trước khi sửa bất kỳ tệp nào.**
+4. Sau khi được xác nhận, chỉ thực hiện phạm vi đã thống nhất.
+5. Chạy kiểm thử tập trung trước; chỉ chạy kiểm thử tích hợp rộng hơn khi có
+   lý do phù hợp.
+6. Báo cáo ngắn gọn các thay đổi, kết quả kiểm thử và vấn đề còn lại.
 
-### 3.2 New feature workflow: proposal → Spec approval → implementation
+## 3. Phát triển dựa trên đặc tả (bắt buộc)
 
-**Phase A — Investigate and propose (read-only)**
-1. Inspect the request and only the relevant existing specs, source files, architecture, tests, and documentation.
-2. Identify current behavior, constraints, dependencies, edge cases, conflicts, and missing requirements.
-3. Propose the specification changes before editing files. Include expected behavior, scope/non-goals, business rules, acceptance criteria, test scenarios, risks, and unresolved questions as applicable.
-4. List the specification files proposed for creation or update.
-5. Do not edit any file during this phase. Wait for explicit approval of the proposal.
+### 3.1 Nguyên tắc cốt lõi
 
-**Phase B — Update the specification only**
-1. After the user approves the proposal, update or create only the agreed specification files.
-2. Do not modify source code, tests, configuration, or unrelated documentation in this phase unless the user explicitly approves that additional scope.
-3. Summarize the changes and call out unresolved decisions.
+- Mọi tính năng mới hoặc thay đổi hành vi đều PHẢI theo quy trình đặc tả trước.
+- Xem các đặc tả hiện có trước khi đề xuất đặc tả mới; dùng lại cấu trúc và
+  thuật ngữ hiện có của dự án.
+- Không triển khai tính năng chỉ dựa trên yêu cầu trong lời nhắn trước khi
+  đặc tả liên quan được xem xét và duyệt rõ ràng.
+- Giữ đặc tả, mã nguồn, kiểm thử, hợp đồng API/dữ liệu và tài liệu hướng dẫn
+  người dùng nhất quán.
+- Không tự đặt thêm yêu cầu hoặc âm thầm quyết định thay người dùng về sản
+  phẩm/nghiệp vụ.
 
-**Phase C — Review and approve the specification**
-1. Present the updated specification for review.
-2. Check that requirements are clear, internally consistent, testable, and compatible with existing approved behavior.
-3. Include relevant normal/alternative flows, validation, error handling, edge cases, dependencies, constraints, and acceptance criteria.
-4. Stop and wait for the user's explicit approval of the updated specification.
-5. If the user requests changes, revise the specification and repeat this review. Do not implement code until the specification is explicitly approved.
+### 3.2 Quy trình tính năng mới: đề xuất → duyệt đặc tả → triển khai
 
-**Phase D — Plan implementation**
-1. Read the approved specification and inspect only the implementation areas needed for it.
-2. Propose files to change, implementation steps, dependencies, risks, and targeted tests.
-3. Confirm the plan stays within the approved specification. If material technical decisions or scope changes are needed, explain them and obtain approval before proceeding.
+**Giai đoạn A — Khảo sát và đề xuất (chỉ đọc)**
 
-**Phase E — Implement and validate**
-1. Implement only the approved requirements and agreed scope.
-2. Add or update tests for the approved acceptance criteria, including regression tests where appropriate.
-3. Run focused tests first, then broader integration tests when justified.
-4. Verify that implementation behavior matches the approved specification.
-5. Report actual test results, untested areas, deviations, and remaining risks. Never claim tests passed unless they were actually run successfully.
+1. Kiểm tra yêu cầu cùng các đặc tả, mã nguồn, kiến trúc, kiểm thử và tài liệu
+   hiện có liên quan trực tiếp.
+2. Xác định hành vi hiện tại, ràng buộc, phụ thuộc, trường hợp biên, mâu
+   thuẫn và yêu cầu còn thiếu.
+3. Đề xuất thay đổi đặc tả trước khi sửa tệp. Khi phù hợp, nêu hành vi mong
+   đợi, phạm vi/ngoài phạm vi, quy tắc nghiệp vụ, tiêu chí nghiệm thu, tình
+   huống kiểm thử, rủi ro và câu hỏi chưa giải quyết.
+4. Liệt kê các tệp đặc tả dự kiến tạo mới hoặc cập nhật.
+5. Không sửa tệp trong giai đoạn này. Chờ người dùng xác nhận rõ ràng đề xuất.
 
-**Phase F — Keep artifacts synchronized**
-1. Keep the approved specification, implementation, tests, and relevant documentation consistent.
-2. Never silently change an approved specification merely to match unexpected implementation behavior.
-3. If implementation reveals a requirement gap, ambiguity, or technical constraint that changes behavior, stop the affected work, explain the finding, propose a specification revision, and obtain approval before implementing the changed behavior.
-4. At completion, summarize the relevant spec, source, test, and documentation files changed.
+**Giai đoạn B — Chỉ cập nhật đặc tả**
 
-### 3.3 Bug fixes and maintenance
-- First determine whether the defect is caused by code deviating from the approved specification or by an incomplete/incorrect specification.
-- If code violates a clear existing specification, fix the implementation and add/update regression tests; a spec change is not required unless the spec itself is wrong or incomplete.
-- If expected behavior is ambiguous, missing, or must change, propose and obtain approval for a specification update before implementing the behavior change.
-- For internal changes that do not affect observable behavior, APIs, data models, security, or approved requirements, a spec update may be unnecessary. Explain why, identify the scope, and still wait for approval before editing.
+1. Sau khi người dùng duyệt đề xuất, chỉ tạo mới hoặc cập nhật những tệp đặc
+   tả đã thống nhất.
+2. Không sửa mã nguồn, kiểm thử, cấu hình hoặc tài liệu không liên quan trong
+   giai đoạn này, trừ khi người dùng cho phép rõ ràng phạm vi bổ sung đó.
+3. Tóm tắt thay đổi và nêu các quyết định còn bỏ ngỏ.
 
-### 3.4 Specification quality and proportionality
-Where relevant, specifications should cover:
-- Purpose, scope, and non-goals.
-- User stories/use cases and functional/non-functional requirements.
-- Business rules, data validation, and data/API contracts.
-- Normal flows, alternative flows, errors, and edge cases.
-- Security/permissions and reliability concerns such as offline behavior, retries, and recovery when applicable.
-- Testable acceptance criteria, dependencies, constraints, assumptions, and unresolved questions.
+**Giai đoạn C — Xem xét và duyệt đặc tả**
 
-Do not create heavyweight specs for trivial changes. Prefer the existing specification structure. If no structure exists, propose a lightweight one and obtain approval before creating it.
+1. Trình bày đặc tả đã cập nhật để người dùng xem xét.
+2. Kiểm tra yêu cầu rõ ràng, nhất quán nội bộ, kiểm thử được và tương thích
+   với hành vi đã được duyệt.
+3. Khi phù hợp, nêu các luồng thông thường/thay thế, xác thực, xử lý lỗi,
+   trường hợp biên, phụ thuộc, ràng buộc, giả định và câu hỏi chưa giải quyết.
+4. Dừng và chờ người dùng duyệt rõ ràng đặc tả đã cập nhật.
+5. Nếu người dùng yêu cầu sửa, cập nhật đặc tả rồi lặp lại bước xem xét này.
+   Không lập trình cho đến khi đặc tả được duyệt rõ ràng.
 
-### 3.5 Approval gates
-- Approval to investigate is not approval to edit files.
-- Approval of a proposal is permission to update only the agreed specification, not to implement code.
-- Approval of a specification is required before implementation planning/implementation proceeds.
-- Approval of a specification does not authorize unrelated changes.
-- If requirements, design, risk, or scope materially changes, stop and return to the relevant review/approval phase.
-- Never bypass approval gates to save time, tokens, or AI credits.
+**Giai đoạn D — Lập kế hoạch triển khai**
 
-## 4. Scope control
-- Do not refactor unrelated modules.
-- Do not modify files outside the agreed scope without explaining why and obtaining approval.
-- Preserve existing architecture and conventions unless a change is necessary and approved.
-- Never overwrite, discard, or reset user changes without permission.
+1. Đọc đặc tả đã duyệt và chỉ kiểm tra những phần triển khai cần thiết.
+2. Đề xuất tệp cần sửa, bước triển khai, phụ thuộc, rủi ro và kiểm thử có mục
+   tiêu.
+3. Xác nhận kế hoạch nằm trong đặc tả đã duyệt. Nếu cần quyết định kỹ thuật
+   quan trọng hoặc thay đổi phạm vi, giải thích và xin duyệt trước khi tiếp
+   tục.
 
-## 5. Context and output efficiency
-- Reuse findings and decisions already established in the current session.
-- Avoid repeatedly reading large files or scanning unrelated directories.
-- Do not reproduce entire files or large code blocks in the final response.
-- Summarize important technical decisions briefly when needed for future work.
-- Save context by inspecting relevant files first, not by skipping necessary validation.
+**Giai đoạn E — Triển khai và xác minh**
 
-## 6. Quality and safety
-- Identify relevant risks, dependencies, and potential regressions.
-- Clearly report tests that could not be run and why.
-- Do not claim a test passed unless it was actually executed successfully.
-- Do not skip necessary validation merely to save tokens or credits.
+1. Chỉ triển khai yêu cầu đã được duyệt và phạm vi đã thống nhất.
+2. Thêm hoặc cập nhật kiểm thử cho tiêu chí nghiệm thu đã duyệt, gồm kiểm thử
+   hồi quy khi phù hợp.
+3. Chạy kiểm thử tập trung trước; chỉ chạy tích hợp rộng hơn khi có lý do.
+4. Xác minh hành vi triển khai khớp đặc tả.
+5. Báo cáo chính xác kết quả kiểm thử thực tế, phần chưa kiểm thử, sai khác và
+   rủi ro còn lại. Không khẳng định kiểm thử thành công nếu chưa chạy thành
+   công.
 
-## 7. User Approval Interaction (Mandatory)
+**Giai đoạn F — Đồng bộ các tài liệu và hiện vật**
 
-Whenever user approval is required, do not ask an open-ended question alone. Present the following three clearly numbered choices in the final part of the response:
+1. Giữ đặc tả đã duyệt, mã nguồn, kiểm thử và tài liệu liên quan nhất quán.
+2. Không âm thầm sửa đặc tả đã duyệt chỉ để khớp với hành vi triển khai không
+   như dự kiến.
+3. Nếu quá trình triển khai phát hiện thiếu yêu cầu, mơ hồ hoặc ràng buộc kỹ
+   thuật làm thay đổi hành vi, dừng phần việc bị ảnh hưởng, giải thích, đề
+   xuất sửa đặc tả và xin duyệt trước khi triển khai hành vi thay đổi.
+4. Khi hoàn tất, tóm tắt các tệp đặc tả, mã nguồn, kiểm thử và tài liệu liên
+   quan đã thay đổi.
 
-**1. APPROVE** — Proceed with the proposed action within the stated scope.
+### 3.3 Sửa lỗi và bảo trì
 
-**2. REJECT** — Do not proceed. Keep the current files unchanged and wait for further instructions.
+- Trước tiên xác định lỗi do mã nguồn lệch khỏi đặc tả đã duyệt hay do đặc
+  tả chưa đầy đủ/sai.
+- Nếu mã nguồn vi phạm đặc tả hiện hành đã rõ, sửa phần triển khai và thêm
+  hoặc cập nhật kiểm thử hồi quy. Không cần sửa đặc tả trừ khi bản thân đặc
+  tả sai hoặc thiếu.
+- Nếu hành vi mong đợi mơ hồ, chưa được quy định hoặc cần thay đổi, đề xuất
+  và xin duyệt cập nhật đặc tả trước khi triển khai.
+- Với thay đổi nội bộ không ảnh hưởng hành vi quan sát được, API, mô hình dữ
+  liệu, bảo mật hoặc yêu cầu đã duyệt, có thể không cần cập nhật đặc tả. Nêu
+  rõ lý do, xác định phạm vi và vẫn chờ người dùng cho phép trước khi sửa.
 
-**3. OTHER FEEDBACK** — Do not proceed yet. Ask the user to clarify or provide alternative requirements.
+### 3.4 Chất lượng và mức độ phù hợp của đặc tả
 
-Additional rules:
-- Briefly summarize the proposal before presenting the choices.
-- State exactly what will and will not change if the user approves.
-- Never interpret silence, ambiguous feedback, or an unrelated reply as approval.
-- Accept natural-language replies such as "1", "Approve", "Đồng ý", "2", "Từ chối", "3", or written feedback.
-- For the Spec-First workflow, keep specification approval and implementation approval as separate decisions.
-- After the user approves a specification update, modify only the agreed specification files. Then present the updated specification and request approval again before implementing code.
-- After the user approves implementation, modify only the agreed scope.
-- Do not claim that these choices are interactive UI buttons unless the current interface actually provides them.
+Khi phù hợp, đặc tả cần nêu:
+
+- Mục đích, phạm vi và phần không thuộc phạm vi.
+- Câu chuyện người dùng/trường hợp sử dụng, yêu cầu chức năng và phi chức
+  năng.
+- Quy tắc nghiệp vụ, xác thực dữ liệu, hợp đồng API/dữ liệu.
+- Luồng thông thường, luồng thay thế, lỗi và trường hợp biên.
+- Bảo mật/phân quyền và độ tin cậy, như xử lý ngoại tuyến, thử lại và khôi
+  phục khi cần.
+- Tiêu chí nghiệm thu có thể kiểm thử, phụ thuộc, ràng buộc, giả định và câu
+  hỏi chưa giải quyết.
+
+Không tạo đặc tả nặng nề cho thay đổi nhỏ. Ưu tiên cấu trúc đặc tả hiện có.
+Nếu chưa có cấu trúc, đề xuất đặc tả ngắn gọn và xin duyệt trước khi tạo.
+
+### 3.5 Các bước duyệt
+
+- Cho phép khảo sát không đồng nghĩa cho phép sửa tệp.
+- Duyệt đề xuất chỉ cho phép cập nhật những đặc tả đã thống nhất, không phải
+  triển khai.
+- Phải duyệt đặc tả trước khi lập kế hoạch/triển khai.
+- Duyệt đặc tả không cho phép sửa ngoài phạm vi liên quan.
+- Nếu yêu cầu, thiết kế, rủi ro hoặc phạm vi thay đổi đáng kể, dừng lại và
+  quay về bước xem xét/duyệt phù hợp.
+- Không bỏ qua các bước duyệt để tiết kiệm thời gian, ngữ cảnh hoặc tài nguyên
+  AI.
+
+## 4. Kiểm soát phạm vi
+
+- Không tái cấu trúc mô-đun không liên quan.
+- Không sửa tệp ngoài phạm vi đã thống nhất nếu chưa giải thích lý do và xin
+  phép.
+- Giữ nguyên kiến trúc và quy ước hiện tại, trừ khi cần thay đổi và đã được
+  duyệt.
+- Không ghi đè, loại bỏ hoặc đặt lại thay đổi của người dùng khi chưa được
+  cho phép.
+
+## 5. Hiệu quả sử dụng ngữ cảnh và đầu ra
+
+- Tái sử dụng kết quả và quyết định đã có trong phiên hiện tại.
+- Tránh đọc lặp lại tệp lớn hoặc quét phần không liên quan.
+- Không chép toàn bộ tệp hoặc khối mã dài vào câu trả lời cuối.
+- Khi cần, tóm tắt ngắn gọn các quyết định kỹ thuật quan trọng cho công việc
+  tiếp theo.
+- Tiết kiệm ngữ cảnh bằng cách kiểm tra tệp liên quan trước, không phải bằng
+  cách bỏ qua bước xác minh cần thiết.
+
+## 6. Chất lượng và an toàn
+
+- Xác định rủi ro, phụ thuộc và khả năng gây hồi quy liên quan.
+- Nêu rõ kiểm thử không chạy được và lý do.
+- Không khẳng định kiểm thử thành công nếu chưa thực sự chạy thành công.
+- Không bỏ qua bước xác minh cần thiết để tiết kiệm thời gian hoặc tài nguyên.
+
+## 7. Yêu cầu tương tác để xin duyệt
+
+Khi cần người dùng duyệt, không chỉ hỏi một câu chung chung. Ở phần cuối câu
+trả lời, nêu rõ ba lựa chọn được đánh số:
+
+**1. ĐỒNG Ý** — Tiếp tục trong phạm vi đã đề xuất.
+
+**2. TỪ CHỐI** — Không tiếp tục. Giữ nguyên các tệp hiện tại và chờ hướng dẫn.
+
+**3. GÓP Ý KHÁC** — Chưa tiếp tục; yêu cầu người dùng làm rõ hoặc đưa ra yêu
+cầu thay thế.
+
+Các quy tắc bổ sung:
+
+- Tóm tắt đề xuất trước khi đưa ra lựa chọn.
+- Nêu chính xác những gì sẽ thay đổi và không thay đổi nếu được duyệt.
+- Không xem sự im lặng, phản hồi mơ hồ hoặc câu trả lời không liên quan là
+  đồng ý.
+- Chấp nhận phản hồi tự nhiên như “1”, “Đồng ý”, “2”, “Từ chối”, “3” hoặc ý
+  kiến viết tự do.
+- Trong quy trình đặc tả trước, việc duyệt cập nhật đặc tả và duyệt triển khai
+  là hai quyết định riêng.
+- Sau khi người dùng duyệt đề xuất cập nhật đặc tả, chỉ sửa các tệp đặc tả đã
+  thống nhất. Sau đó trình bày đặc tả mới và chờ người dùng duyệt rõ ràng
+  trước khi triển khai.
+- Sau khi người dùng duyệt đặc tả, đề xuất phạm vi triển khai rồi mới thực
+  hiện.
+- Nếu người dùng yêu cầu duyệt triển khai, chỉ sửa trong phạm vi đã thống
+  nhất.
+- Nếu yêu cầu, thiết kế, rủi ro hoặc phạm vi thay đổi đáng kể, dừng lại và
+  quay về bước xem xét phù hợp.
+- Không tuyên bố các lựa chọn trên là nút tương tác nếu giao diện hiện tại
+  không cung cấp nút đó.

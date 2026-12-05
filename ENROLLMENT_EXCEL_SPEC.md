@@ -1,127 +1,113 @@
-# Enrollment workbook generation specification
+# Đặc tả tạo workbook học viên
 
-## Purpose
+## Mục đích
 
-Define how `create_enrollment_excel.py` generates a dated, four-sheet student
-workbook from the course response workbook and numbered student photos.
+Quy định cách `create_enrollment_excel.py` tạo workbook học viên có ngày chạy,
+gồm bốn trang tính, từ workbook phản hồi khóa học và thư mục ảnh học viên được
+đánh số.
 
-## Inputs and output
+## Đầu vào và đầu ra
 
-- The formatting/template workbook is selected with `--template`. When the
-  command-line script is run interactively without `--template`, open a native
-  file picker for the user to select an `.xlsx` template instead of looking up
-  a fixed template filename automatically. If the user cancels, stop without
-  generating an output and report that no template was selected. Supplying
-  `--template` explicitly bypasses the picker.
-- The response workbook is the `LỚP TRUNG CẤP ... KHOÁ <class-id> (Responses).xlsx`
-  file in the project folder by default. Its course identifier is read from
-  the filename; for the supplied workbook this identifier is `2.18`.
-- Numbered student photos are read from the `anh` folder. A photo filename
-  begins with the student's STT, followed by a separator and a filename
-  extension supported by the script.
-- By default, the output is written beside the inputs. Its filename follows
-  the template name. Replace a course placeholder of the form `N.xx` (where
-  `N` is a numeric course level, such as `1.xx` or `2.xx`) in the template
-  filename with the course identifier parsed from the response filename, and
-  replace `ddmmyyy` with the run date in `ddmmyyyy` format. Preserve the rest
-  of the template filename. The template file is not overwritten.
+- Chọn workbook định dạng mẫu bằng `--template`. Khi chạy tương tác mà không
+  truyền `--template`, mở hộp thoại chọn file `.xlsx` của hệ điều hành thay vì
+  tự tìm một tên template cố định. Nếu người dùng hủy, dừng mà không tạo đầu
+  ra và thông báo chưa chọn template. Truyền `--template` sẽ bỏ qua hộp thoại.
+- Mặc định, workbook phản hồi là file
+  `LỚP TRUNG CẤP ... KHOÁ <mã-khóa> (Responses).xlsx` trong thư mục dự án. Đọc
+  mã khóa từ tên file; mã của workbook mẫu đi kèm là `2.18`.
+- Mặc định, đọc ảnh học viên trong thư mục `anh`. Tên ảnh bắt đầu bằng STT của
+  học viên, sau đó là dấu phân cách và phần mở rộng được chương trình hỗ trợ.
+- Mặc định, lưu đầu ra cạnh template. Tên file dựa trên tên template: thay
+  placeholder khóa học dạng `N.xx` (trong đó `N` là cấp khóa dạng số, ví dụ
+  `1.xx` hoặc `2.xx`) bằng mã khóa đọc từ tên workbook phản hồi; thay
+  `ddmmyyy` bằng ngày chạy theo định dạng `ddmmyyyy`. Giữ nguyên phần tên còn
+  lại và không ghi đè template.
 
-## Workbook behavior
+## Hành vi với workbook
 
-- Preserve the template's four worksheets and their order. Replace the course
-  identifier in applicable worksheet names and template-originated text/cell
-  values with the identifier parsed from the response filename. This includes
-  course identifiers such as `2.18` already written in the template's sheet
-  contents, not only identifiers in worksheet names. The response-derived
-  identifier is the source of truth: replace both a generic `N.xx` course
-  placeholder (where `N` is numeric) and the existing numeric template course
-  identifier. Preserve values populated from the response workbook and
-  unrelated numbers unchanged.
-- Populate all four worksheets from the non-empty response records, keeping
-  their existing column layout and sheet-specific fields.
-- Assign STT values sequentially in response-row order, excluding wholly empty
-  response rows. Use the same STT to locate a photo; do not infer a photo from
-  the student's name.
-- Map source fields by their response header labels, including the long
-  birthdate and preliminary-course-date headers. If the response workbook does
-  not contain a `GH` column, leave destination `GH` cells blank; missing any
-  other required source field is an error. Retain the source's `GH` and `ZALO`
-  values where those fields exist in both the response and destination sheets.
-- Leave destination fields blank when the response workbook does not supply
-  their values. In particular, leave attendance marks blank because the source
-  does not contain attendance data.
-- Retain the login-name formula in the two student-list worksheets and ensure
-  it refers to that sheet's table after the student rows are replaced.
-- Place a photo as a native Excel **Place in Cell** image in the template's
-  `Ảnh` cell only when a filename's leading number matches a student's STT.
-  An image merely anchored over a cell as a floating drawing does not satisfy
-  this requirement. Missing photos leave the corresponding photo cell empty.
-  Photos are not added to sheets without an `Ảnh` column.
-- Keep each in-cell photo within its corresponding image cell and retain the
-  template's row and column dimensions. Do not silently fall back to floating
-  images if native in-cell placement is unavailable.
-- Preserve the source photo's full pixel resolution in the embedded image
-  asset. Scaling the photo to fit its cell must affect display sizing only; it
-  must not resample the embedded image down to the cell's display dimensions.
-- Preserve the four-sheet template's styling and layout, including row and
-  column dimensions, hidden columns, fills, fonts, borders, alignment, merged
-  cells, freeze panes, print settings, and applicable tables/filters. New
-  student rows use the corresponding template row formatting.
-- Do not carry stale student rows from the template beyond the response
-  records. Preserve sheet-specific headers and non-student layout content.
+- Giữ nguyên bốn worksheet của template và thứ tự của chúng. Thay mã khóa
+  trong tên worksheet cũng như nội dung ô/văn bản có sẵn từ template bằng mã
+  đọc từ tên workbook phản hồi. Bao gồm mã khóa dạng số đã có trong template
+  (ví dụ `2.18`), không chỉ placeholder `N.xx`. Mã trong workbook phản hồi là
+  nguồn dữ liệu chuẩn: thay cả placeholder tổng quát `N.xx` và mã khóa số hiện
+  có trong template; không thay số không liên quan hoặc giá trị được điền từ
+  workbook phản hồi.
+- Điền dữ liệu cho cả bốn worksheet từ các dòng phản hồi không rỗng, giữ bố
+  cục cột và các trường riêng theo từng worksheet.
+- Đánh STT tuần tự theo thứ tự dòng phản hồi, bỏ qua dòng phản hồi hoàn toàn
+  trống. Dùng chính STT này để tìm ảnh; không ghép ảnh theo tên học viên.
+- Ghép cột nguồn theo nhãn tiêu đề, bao gồm các tiêu đề dài về ngày sinh và
+  ngày học sơ cấp. Nếu workbook phản hồi không có cột `GH`, để trống ô `GH`
+  đích; thiếu bất kỳ trường nguồn bắt buộc nào khác thì báo lỗi. Giữ giá trị
+  nguồn của `GH` và `ZALO` khi cả workbook nguồn lẫn worksheet đích đều có
+  trường tương ứng.
+- Để trống trường đích nếu workbook phản hồi không cung cấp giá trị. Cụ thể,
+  để trống điểm danh vì nguồn không có dữ liệu điểm danh.
+- Giữ công thức tên đăng nhập ở hai worksheet danh sách học viên và bảo đảm
+  công thức tham chiếu đến bảng của đúng worksheet sau khi thay các dòng học
+  viên.
+- Chỉ đặt ảnh vào ô `Ảnh` của template dưới dạng ảnh Excel nguyên bản
+  **Place in Cell** khi số đứng đầu tên ảnh khớp STT. Ảnh nổi neo phía trên ô
+  không đáp ứng yêu cầu. Nếu thiếu ảnh, để ô ảnh tương ứng trống. Không thêm
+  ảnh vào worksheet không có cột `Ảnh`.
+- Giữ ảnh trong phạm vi ô ảnh tương ứng và giữ kích thước hàng/cột của
+  template. Không âm thầm chuyển sang ảnh nổi nếu không thể đặt ảnh trong ô.
+- Giữ nguyên toàn bộ độ phân giải pixel của ảnh nguồn trong tài nguyên ảnh
+  nhúng. Việc thu phóng ảnh để hiển thị vừa ô chỉ được thay đổi kích thước
+  hiển thị, không được giảm độ phân giải của tài nguyên nhúng.
+- Giữ kiểu dáng và bố cục của bốn worksheet trong template, gồm kích thước
+  hàng/cột, cột ẩn, màu nền, phông chữ, đường viền, căn lề, ô gộp, vùng cố
+  định, thiết lập in và bảng/bộ lọc tương ứng. Dòng học viên mới dùng định
+  dạng của dòng mẫu tương ứng.
+- Không giữ lại các dòng học viên cũ của template vượt quá số bản ghi phản
+  hồi. Giữ tiêu đề và nội dung bố cục không thuộc dữ liệu học viên theo từng
+  worksheet.
 
-## Errors and diagnostics
+## Lỗi và thông báo
 
-- Fail with a clear error if an input workbook or the `anh` folder is missing,
-  the source filename does not contain a course identifier, required source
-  fields other than `GH` cannot be mapped, or a photo number is ambiguous.
-- If the user cancels template selection, report that no template was selected
-  and do not create an output workbook.
-- Report photos with no matching student STT and students with no matching
-  photo. A missing photo is not an error and does not prevent workbook
-  generation.
-- Fail with a clear error if native Excel in-cell image placement cannot be
-  performed or verified. Do not report a successful output containing floating
-  images in place of in-cell images.
-- Save to a dated output path distinct from the template path.
+- Báo lỗi rõ ràng nếu thiếu workbook đầu vào hoặc thư mục `anh`, tên file
+  nguồn không có mã khóa, không ghép được trường nguồn bắt buộc (ngoại trừ
+  `GH`), hoặc số ảnh bị trùng gây mơ hồ.
+- Nếu người dùng hủy chọn template, thông báo chưa chọn template và không tạo
+  workbook đầu ra.
+- Thông báo ảnh không ghép được với STT và học viên không có ảnh tương ứng.
+  Thiếu ảnh không phải lỗi và không ngăn việc tạo workbook.
+- Báo lỗi rõ ràng nếu không thể đặt hoặc xác minh ảnh nguyên bản trong ô.
+  Không thông báo thành công nếu workbook chỉ có ảnh nổi thay thế.
+- Lưu vào đường dẫn đầu ra có ngày chạy, khác đường dẫn template.
 
-## Acceptance criteria
+## Tiêu chí nghiệm thu
 
-1. The generated workbook opens and has exactly the same four worksheet names
-   (with course identifiers updated from the source filename) and order as the
+1. Workbook được tạo mở được và có đúng bốn worksheet, giữ tên (đã cập nhật
+   mã khóa theo tên file nguồn) và thứ tự của template.
+2. Mỗi worksheet có các bản ghi phản hồi không rỗng theo đúng thứ tự đầu vào,
+   STT và giá trị được ghép đúng; trường đích không có dữ liệu nguồn và điểm
+   danh phải để trống.
+3. Mỗi ảnh khớp được là ảnh Excel **Place in Cell** nguyên bản trong ô `Ảnh`
+   của đúng dòng STT, không phải ảnh nổi neo trên ô. Ảnh thừa và ảnh bị thiếu
+   được thông báo mà không ghép nhầm; ô thiếu ảnh để trống.
+4. Mỗi ảnh nhúng giữ nguyên chiều rộng và chiều cao pixel của ảnh nguồn; kích
+   thước hiển thị trong ô không làm giảm độ phân giải dữ liệu ảnh.
+5. Định dạng template và thiết lập ẩn cột được giữ; không còn dòng học viên
+   mẫu thừa ngoài số bản ghi đầu vào.
+6. Tên đầu ra mặc định thay placeholder `N.xx` (ví dụ `1.xx`, `2.xx`) bằng mã
+   khóa trong tên file phản hồi, có ngày chạy `ddmmyyyy` và không ghi đè
    template.
-2. Each worksheet contains the current non-empty response records in input
-   order with matching STT and mapped values; unsupported destination fields
-   are blank, and attendance marks are blank.
-3. Each matching photo is a native Excel **Place in Cell** image in the
-   matching STT row's `Ảnh` cell, not a floating image anchored over the cell.
-   Unmatched photos and missing photos are reported without assigning an
-   incorrect image; a missing photo leaves its cell empty.
-4. Each embedded photo retains the source image's pixel width and height; cell
-   display sizing does not reduce its stored resolution.
-5. Template formatting and hidden-column settings remain intact, and no
-   template student rows remain beyond the input record count.
-6. The default output filename replaces an `N.xx` placeholder (for example,
-   `1.xx` or `2.xx`) with the course identifier from the response filename,
-   includes the run date as `ddmmyyyy`, and does not overwrite the template.
-7. Validation reopens the saved workbook and verifies sheet count, course
-   identifier, student row counts, table/formula references, that each photo
-   is a native in-cell image at the matching STT, and that each embedded photo
-   retains its source pixel dimensions. Validation must reject floating images
-   and downsampled assets as substitutes.
-8. Running the command-line script without `--template` lets the user browse
-   for an `.xlsx` template; canceling selection creates no output. An explicit
-   `--template` path does not open the picker.
-9. Given a template containing `1.xx` and a response filename containing
-   course identifier `1.53`, generation replaces the placeholder with `1.53`
-   in the output filename, worksheet names, and template-originated text.
-   When the response workbook has no `GH` column, destination `GH` cells are
-   blank and generation continues; absence of another required source field
-   still produces a clear error.
+7. Sau khi lưu, chương trình mở lại và xác minh số worksheet, mã khóa, số
+   dòng học viên, tham chiếu bảng/công thức, ảnh trong ô theo STT và độ phân
+   giải pixel của từng ảnh nhúng. Việc xác minh phải từ chối ảnh nổi hoặc ảnh
+   đã giảm độ phân giải.
+8. Chạy CLI không có `--template` sẽ mở hộp thoại chọn template `.xlsx`; hủy
+   hộp thoại không tạo đầu ra. Truyền `--template` tường minh không mở hộp
+   thoại.
+9. Với template chứa `1.xx` và tên file phản hồi có mã khóa `1.53`, thay
+   placeholder bằng `1.53` trong tên file đầu ra, tên worksheet và nội dung
+   văn bản có sẵn từ template. Nếu workbook phản hồi không có cột `GH`, các ô
+   `GH` đích để trống và chương trình tiếp tục; thiếu cột bắt buộc khác phải
+   báo lỗi rõ ràng.
 
-## Scope exclusions
+## Ngoài phạm vi
 
-- No changes to the source response workbook or the formatting/template
-  workbook.
-- No attendance calculations or attendance marks are generated.
-- No manual editing of response values or photo contents.
+- Không chỉnh sửa workbook phản hồi nguồn hoặc workbook định dạng mẫu.
+- Không tính toán điểm danh hoặc tạo dữ liệu điểm danh.
+- Không sửa thủ công giá trị phản hồi hoặc nội dung ảnh.

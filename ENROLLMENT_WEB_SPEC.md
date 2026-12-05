@@ -1,370 +1,342 @@
-# Enrollment workbook web application specification
+# Đặc tả ứng dụng web tạo workbook học viên
 
-## Purpose
+## Mục đích
 
-Provide an authenticated, browser-based way to generate the existing four-sheet
-enrollment workbook from a response workbook and a numbered student-photo
-folder. Develop and test the application on Windows through localhost first,
-then run the same application and SQLite schema in a Linux Docker container.
-Preserve the approved workbook behavior in `ENROLLMENT_EXCEL_SPEC.md`.
+Cung cấp giao diện web có xác thực để tạo workbook học viên bốn trang tính từ
+workbook phản hồi và thư mục ảnh học viên được đánh số. Phát triển và kiểm thử
+ứng dụng trên Windows qua localhost trước, sau đó chạy cùng ứng dụng và lược
+đồ SQLite trong Docker trên Linux. Giữ nguyên hành vi workbook đã được duyệt
+trong [đặc tả tạo workbook](./ENROLLMENT_EXCEL_SPEC.md).
 
-## Users and access
+## Người dùng và quyền truy cập
 
-- Users must sign in with a username and password before uploading files,
-  creating a job, or retrieving its result. There is no public registration.
-- Store account records in SQLite. Store password hashes, never plaintext
-  passwords. The initial account username is `admin`; initialize it only when
-  no admin account exists, using an initial password supplied through private
-  environment configuration. Never include a usable default password in
-  source control or the application image, and never reset an existing
-  password automatically on startup.
-- Provide a separate password-management script that updates the admin
-  password hash in the configured SQLite database. It must prompt for the new
-  password interactively rather than accepting it as a command-line argument,
-  and must not log the password.
-- On Windows development, bind the web server to `127.0.0.1` and allow HTTP
-  only for local testing. Do not expose this development mode to the network.
-- For Docker deployment, keep SQLite data in a persistent private Docker
-  volume, keep the application service private behind Caddy, and serve external
-  traffic over HTTPS. Do not use the local-development HTTP setting for a
-  public deployment.
-- Keep each job's files private and inaccessible to other users or jobs.
-- Keep the reusable template library private to the authenticated admin.
-- Do not write student values, photo contents, or uploaded filenames containing
-  personal data to application logs.
-- Delete uploaded files, generated workbooks, and job state no later than
-  24 hours after upload. A user may delete a job earlier. Reusable library
-  templates are excluded from this job expiry and remain until the admin
-  explicitly deletes them.
-- Protect login sessions and password authentication against CSRF, session
-  theft, and repeated password guessing. Use secure session-cookie settings for
-  HTTPS deployment; permit non-Secure cookies only for loopback development.
+- Người dùng phải đăng nhập bằng tên người dùng và mật khẩu trước khi tải
+  tệp lên, tạo tác vụ hoặc lấy kết quả. Không có chức năng đăng ký công khai.
+- Lưu tài khoản trong SQLite; chỉ lưu mã băm mật khẩu, tuyệt đối không lưu
+  mật khẩu dạng rõ. Tên tài khoản khởi tạo là `admin`; chỉ tạo tài khoản này
+  khi chưa có tài khoản admin, bằng mật khẩu khởi tạo được cấu hình riêng tư
+  qua môi trường. Không đưa mật khẩu mặc định có thể sử dụng vào mã nguồn hoặc
+  image ứng dụng và không tự đặt lại mật khẩu đã tồn tại khi khởi động.
+- Cung cấp script quản lý mật khẩu riêng để cập nhật mã băm mật khẩu admin
+  trong cơ sở dữ liệu SQLite đã cấu hình. Script phải yêu cầu nhập mật khẩu
+  tương tác thay vì nhận mật khẩu qua tham số dòng lệnh và không ghi mật khẩu
+  vào log.
+- Khi phát triển trên Windows, web server chỉ bind vào `127.0.0.1` và chỉ cho
+  phép HTTP để kiểm thử trên máy cục bộ. Không đưa chế độ này ra mạng.
+- Khi triển khai Docker, lưu SQLite trong Docker volume riêng tư, giữ service
+  ứng dụng ở phía sau Caddy và phục vụ lưu lượng bên ngoài qua HTTPS. Không
+  dùng cấu hình HTTP phát triển cục bộ cho triển khai công khai.
+- Giữ tệp của từng tác vụ ở chế độ riêng tư, không cho tác vụ hoặc người dùng
+  khác truy cập.
+- Thư viện template dùng lại chỉ dành cho admin đã xác thực.
+- Không ghi dữ liệu học viên, nội dung ảnh hoặc tên file tải lên có dữ liệu
+  cá nhân vào log ứng dụng.
+- Xóa tệp đã tải lên, workbook tạo ra và trạng thái tác vụ không muộn hơn 24
+  giờ sau khi tải lên. Người dùng có thể xóa tác vụ sớm hơn. Template dùng
+  lại trong thư viện không thuộc thời hạn này và được giữ cho đến khi admin
+  chủ động xóa.
+- Bảo vệ phiên đăng nhập và xác thực mật khẩu khỏi CSRF, đánh cắp phiên và
+  thử mật khẩu lặp lại. Dùng cấu hình cookie phiên an toàn khi triển khai
+  HTTPS; chỉ cho phép cookie không có cờ `Secure` trong môi trường loopback
+  phát triển.
 
-## User flow and interface
+## Luồng người dùng và giao diện
 
-1. The user opens the application and signs in with the initialized admin
-   account.
-2. The admin can upload a four-sheet `.xlsx` template to the reusable template
-   library. The application validates it and displays the saved template in a
-   list with its filename, size, and upload time. The admin can select a
-   template for a job or delete a saved template.
-3. For each job, the user selects one saved template from the library and
-   uploads one response `.xlsx` file using file pickers. The user does not need
-   to upload the template again.
-4. The user selects the numbered photo folder where supported by the browser.
-   Offer a `.zip` upload fallback for browsers that do not support folder
-   selection. Validate archive entries before processing; never extract files
-   outside the job's private temporary directory.
-5. The application validates the selected template and inputs and shows a
-   privacy-conscious summary: response filename, parsed course identifier,
-   number of non-empty response rows, number of usable images, and warnings for
-   unmatched or ambiguous photo numbers. Do not display a roster or student
-   field values.
-6. The user starts generation. Show validation, processing, and completion
-   states. Disable duplicate submissions while a job is running. On failure,
-   show an actionable error without exposing server paths or sensitive data.
-7. On success, show the output filename and offer a **Save to folder** action.
-   Use the browser's local directory/file-writing capability only after an
-   explicit user action and permission. This requires a secure browser context
-   and is not supported consistently across browsers; always offer a normal
-   download fallback.
-8. The result remains available only until the job's 24-hour expiry or earlier
-   user deletion.
+1. Người dùng mở ứng dụng và đăng nhập bằng tài khoản admin đã khởi tạo.
+2. Admin có thể tải template `.xlsx` gồm bốn worksheet lên thư viện dùng lại.
+   Ứng dụng xác thực template và hiển thị tên file, dung lượng, thời gian tải
+   lên. Admin có thể chọn template cho tác vụ hoặc xóa template đã lưu.
+3. Với mỗi tác vụ, người dùng chọn một template đã lưu, rồi tải lên một
+   workbook phản hồi `.xlsx` bằng hộp chọn tệp. Không cần tải template lên lại.
+4. Người dùng chọn thư mục ảnh được đánh số nếu trình duyệt hỗ trợ. Cung cấp
+   phương án tải ZIP ảnh cho trình duyệt không hỗ trợ chọn thư mục. Xác thực
+   các mục trong archive trước khi xử lý; không giải nén tệp ra ngoài thư mục
+   tạm riêng của tác vụ.
+5. Ứng dụng xác thực template và đầu vào, rồi hiển thị tóm tắt bảo vệ riêng tư:
+   tên workbook phản hồi, mã khóa đã đọc, số dòng phản hồi không rỗng, số ảnh
+   dùng được và cảnh báo ảnh không khớp hoặc trùng số. Không hiển thị danh
+   sách học viên hoặc giá trị trường dữ liệu học viên.
+6. Người dùng bắt đầu tạo workbook. Giao diện hiển thị các trạng thái xác
+   thực, xử lý và hoàn tất; ngăn gửi lặp khi tác vụ đang chạy. Khi lỗi, hiển
+   thị thông báo có hướng xử lý, không để lộ đường dẫn máy chủ hay dữ liệu
+   nhạy cảm.
+7. Khi thành công, hiển thị tên file đầu ra và nút **Lưu vào thư mục**. Chỉ
+   dùng tính năng ghi tệp vào thư mục cục bộ của trình duyệt sau khi người
+   dùng chủ động thao tác và cấp quyền. Tính năng này cần ngữ cảnh trình duyệt
+   an toàn và không được hỗ trợ đồng đều; luôn có phương án tải xuống thông
+   thường.
+8. Kết quả chỉ tồn tại đến khi hết hạn 24 giờ của tác vụ hoặc đến khi người
+   dùng xóa tác vụ sớm hơn.
 
-The interface must work on desktop and mobile layouts. The primary screen
-should keep the input, validation summary, generate action, progress, and result
-states clear and sequential.
+Giao diện phải dùng được trên máy tính và thiết bị di động. Màn hình chính
+phải thể hiện trình tự rõ ràng giữa đầu vào, tóm tắt xác thực, thao tác tạo,
+tiến độ và kết quả.
 
-## File and workbook behavior
+## Tệp và hành vi workbook
 
-- The admin uploads a four-sheet `.xlsx` template to the reusable template
-  library once. Validate that it is a supported workbook before adding it to
-  the library. The app must not require a template to be configured or present
-  on the server at startup.
-- Store reusable template workbooks as files in a private `templates`
-  subdirectory under `STORAGE_ROOT`; store their generated ID, safe display
-  filename, size, and upload timestamp in SQLite. Do not store workbook bytes
-  as SQLite BLOBs.
-- Keep library templates across application restarts until the admin explicitly
-  deletes them. Enforce a 500 MB aggregate library storage limit. If an upload
-  would exceed the limit, reject it with a clear error and leave existing
-  templates unchanged.
-- Only authenticated admin requests may list, upload, select, or delete library
-  templates. Validate uploads as `.xlsx` workbooks containing exactly four
-  worksheets before adding them to the library. Use server-generated IDs and
-  safe filenames for storage; do not use client filenames as filesystem paths.
-- When a job is created, verify the selected template ID and copy that workbook
-  into the job's private temporary directory. The job copy remains isolated and
-  follows the existing job expiry. Deleting a library template affects future
-  jobs only and does not invalidate a job that already copied it.
-- Delete a library template's metadata only after its file is successfully
-  removed. If file deletion fails, return a clear error and keep the template
-  listed so the admin can retry.
-- Keep each job's selected-template copy, response workbook, photos, and
-  generated output in per-job storage; remove them with job state no later than
-  24 hours after upload or earlier user deletion. The persistent library
-  template is not part of this job-scoped cleanup. Do not retain response
-  workbooks or photos in the reusable template library.
-- Use the response workbook's filename to extract the course identifier.
-- Match photos to sequential response-row STT values using the leading number
-  in each photo filename, not student names.
-- Preserve the output behavior, formatting, four worksheets, course identifier,
-  photo matching, native Excel **Place in Cell** images, and source image pixel
-  dimensions defined in `ENROLLMENT_EXCEL_SPEC.md`.
-- Use the response filename's course identifier as the source of truth for the
-  output filename and workbook contents. Replace a course placeholder of the
-  form `N.xx` (where `N` is a numeric course level, such as `1.xx` or `2.xx`)
-  in the selected template's filename, and replace the existing template
-  course identifier (for example `2.18`) in worksheet names and
-  template-originated text/cell values with that identifier. Preserve values
-  populated from the response workbook and unrelated numbers unchanged.
-  Generate the dated output name by replacing `ddmmyyy` with the `ddmmyyyy`
-  run date. Never replace the uploaded template or silently overwrite another
-  user's file.
-- If the response workbook has no `GH` column, leave destination `GH` cells
-  blank and continue processing. Missing any other required source field
-  remains an error.
-- Missing photos leave the corresponding image cell blank. Report missing and
-  unused photo numbers without preventing generation. Reject ambiguous photo
-  numbers and invalid or unmappable workbooks with a clear error.
-- The generated workbook must be reopened and validated before it is offered
-  to the user.
-- The existing command-line script must remain usable. Calls that explicitly
-  pass `--template` use that template directly without opening a file picker;
-  workbook-generation behavior remains as defined in
-  `ENROLLMENT_EXCEL_SPEC.md`.
+- Admin tải template `.xlsx` có bốn worksheet lên thư viện một lần. Xác thực
+  workbook được hỗ trợ trước khi thêm vào thư viện. Ứng dụng không được yêu
+  cầu template cấu hình sẵn hoặc có mặt trên máy chủ khi khởi động.
+- Lưu workbook template dùng lại dưới dạng tệp trong thư mục con `templates`
+  riêng tư của `STORAGE_ROOT`; lưu mã định danh, tên hiển thị an toàn, dung
+  lượng và thời điểm tải lên trong SQLite. Không lưu nội dung workbook dưới
+  dạng BLOB trong SQLite.
+- Giữ template thư viện qua các lần khởi động lại ứng dụng cho đến khi admin
+  chủ động xóa. Giới hạn tổng dung lượng thư viện là 500 MB. Nếu tệp mới làm
+  vượt giới hạn, từ chối với lỗi rõ ràng và giữ nguyên các template hiện có.
+- Chỉ yêu cầu admin đã xác thực mới được liệt kê, tải lên, chọn hoặc xóa
+  template trong thư viện. Chỉ chấp nhận upload `.xlsx` có đúng bốn worksheet.
+  Dùng mã định danh do máy chủ tạo và tên lưu an toàn; không dùng tên file từ
+  client làm đường dẫn hệ thống tệp.
+- Khi tạo tác vụ, xác minh mã template được chọn và sao chép workbook vào thư
+  mục tạm riêng của tác vụ. Bản sao tuân theo thời hạn của tác vụ. Xóa template
+  trong thư viện chỉ ảnh hưởng tác vụ mới; không làm hỏng tác vụ đã có bản sao.
+- Chỉ xóa metadata của template sau khi tệp đã được xóa thành công. Nếu xóa
+  tệp thất bại, trả lỗi rõ ràng và giữ template trong danh sách để admin thử
+  lại.
+- Lưu bản sao template của tác vụ, workbook phản hồi, ảnh và đầu ra trong khu
+  vực riêng theo từng tác vụ; xóa cùng trạng thái tác vụ không muộn hơn 24 giờ
+  sau khi tải lên hoặc sớm hơn khi người dùng yêu cầu. Template gốc trong thư
+  viện không thuộc quy trình dọn dẹp theo tác vụ. Không lưu workbook phản hồi
+  hoặc ảnh trong thư viện template.
+- Đọc mã khóa từ tên file workbook phản hồi.
+- Ghép ảnh với STT tuần tự của dòng phản hồi bằng số đứng đầu tên ảnh, không
+  ghép theo tên học viên.
+- Giữ nguyên hành vi đầu ra, định dạng, bốn worksheet, mã khóa, cách ghép ảnh,
+  ảnh Excel **Place in Cell** nguyên bản và độ phân giải pixel ảnh nguồn theo
+  [đặc tả tạo workbook](./ENROLLMENT_EXCEL_SPEC.md).
+- Dùng mã khóa trong tên file phản hồi làm nguồn chuẩn cho tên file đầu ra và
+  nội dung workbook. Thay placeholder khóa dạng `N.xx` (trong đó `N` là cấp
+  khóa dạng số, ví dụ `1.xx` hoặc `2.xx`) trong tên file template đã chọn; thay
+  mã khóa hiện có trong tên worksheet và nội dung văn bản/ô được tạo từ
+  template (ví dụ `2.18`) bằng mã khóa nguồn. Giữ nguyên giá trị lấy từ
+  workbook phản hồi và các số không liên quan. Thay `ddmmyyy` bằng ngày chạy
+  theo định dạng `ddmmyyyy`. Không ghi đè template đã tải lên hoặc âm thầm ghi
+  đè tệp của tác vụ khác.
+- Nếu workbook phản hồi không có cột `GH`, để trống các ô `GH` đích và tiếp
+  tục xử lý. Thiếu trường nguồn bắt buộc khác vẫn là lỗi.
+- Thiếu ảnh thì để trống ô ảnh tương ứng. Thông báo số ảnh không dùng được
+  hoặc bị thiếu mà không ngăn tạo workbook. Từ chối ảnh có số thứ tự trùng và
+  workbook không hợp lệ/không ghép được, kèm lỗi rõ ràng.
+- Mở lại và xác thực workbook được tạo trước khi cung cấp cho người dùng.
+- Tiếp tục hỗ trợ script dòng lệnh hiện có. Khi truyền tường minh `--template`,
+  dùng trực tiếp template đó, không mở hộp thoại; hành vi tạo workbook theo
+  [đặc tả tạo workbook](./ENROLLMENT_EXCEL_SPEC.md).
 
-## Local development, Docker, and image-processing constraint
+## Phát triển cục bộ, Docker và yêu cầu xử lý ảnh
 
-- Document a Windows localhost run mode that uses a stable local SQLite file
-  and does not require an OIDC provider, public DNS name, or Caddy.
-- The SQLite schema must work in both Windows development and Docker. Docker
-  must persist the database in its private volume so account records survive
-  container replacement.
-- Document how to initialize the admin password through private configuration
-  and how to change it with the password-management script.
-- Docker deployment must keep the database and uploaded files private and use
-  Caddy to serve the configured public domain over HTTPS.
+- Tài liệu hóa cách chạy Windows localhost bằng một tệp SQLite ổn định, không
+  cần nhà cung cấp OIDC, tên miền công khai hoặc Caddy.
+- Lược đồ SQLite phải dùng được trong phát triển Windows và Docker. Docker
+  phải giữ cơ sở dữ liệu trong volume riêng để tài khoản còn tồn tại sau khi
+  thay container.
+- Tài liệu hóa cách khởi tạo mật khẩu admin qua cấu hình riêng tư và cách đổi
+  bằng script quản lý mật khẩu.
+- Triển khai Docker phải giữ cơ sở dữ liệu và tệp tải lên riêng tư, sử dụng
+  Caddy để phục vụ tên miền công khai đã cấu hình qua HTTPS.
+- Ứng dụng web và xử lý workbook phải chạy được trong Linux Docker container
+  mà không cần Microsoft Excel, Windows COM hoặc `pywin32`.
+- Thay bước đặt ảnh trong ô hiện phụ thuộc Excel COM bằng phương pháp xử lý
+  workbook chạy đa nền tảng. Phương pháp phải tạo ảnh **Place in Cell** nguyên
+  bản và giữ nguyên kích thước pixel đầy đủ của từng ảnh nhúng. Không chấp
+  nhận ảnh nổi, ảnh đã giảm độ phân giải hoặc phương án dự phòng tạo cảm giác
+  thành công nhưng không đạt yêu cầu.
+- Trước khi coi việc triển khai hoàn tất, xác minh workbook tạo ra bằng Excel
+  và chạy các kiểm thử hồi quy workbook hiện có trong Linux container. Nếu
+  không thể đạt hành vi ảnh trong ô một cách đa nền tảng, dừng và xin duyệt
+  thiết kế thay thế; không âm thầm hạ thấp yêu cầu workbook.
+- Cung cấp cấu hình Docker Compose với reverse proxy Caddy để phục vụ ứng dụng
+  qua HTTPS cho tên miền công khai đã cấu hình. Tên miền phải được cấu hình từ
+  bên ngoài và Caddy phải có khả năng xin/gia hạn chứng chỉ HTTPS.
+- Hỗ trợ triển khai web app cạnh một hệ thống Docker Linux hiện có mà Caddy
+  đã chiếm các cổng HTTP/HTTPS công khai. Ở chế độ này, chỉ chạy service web,
+  nối vào network Caddy hiện có và dùng Caddy đó làm reverse proxy công khai.
+  Không chạy Caddy thứ hai và không publish cổng web ra máy host.
+- Bản thân ứng dụng không được tuyên bố tự cấp tên miền công khai hoặc máy
+  chủ đám mây.
 
-- The web application and workbook processing must run in a Linux Docker
-  container without Microsoft Excel, Windows COM, or `pywin32`.
-- Replace the current Excel COM-dependent in-cell placement step with a
-  portable workbook-processing approach. It must create true native
-  **Place in Cell** images and preserve each embedded source image's full pixel
-  dimensions. Floating images, downsampled assets, or a successful-looking
-  fallback are not acceptable.
-- Before implementation is considered complete, verify the produced workbook
-  in Excel and run the existing workbook regression tests in the Linux
-  container. If the required in-cell image behavior cannot be achieved
-  portably, stop and obtain approval for a revised design; do not silently
-  weaken the workbook requirements.
-- Provide a Docker Compose setup with a Caddy reverse proxy that serves the app
-  over HTTPS for a configured public domain. The domain must be configured
-  externally, and Caddy must be able to obtain and renew its HTTPS certificate.
-- Also support deploying the web app beside an existing Linux Docker deployment
-  whose Caddy already owns the public HTTP/HTTPS ports. In this mode, run only
-  the web service, attach it to the existing Caddy network, and use that Caddy
-  as the public reverse proxy. Do not start a second Caddy or publish the web
-  app's port on the host.
-- The application itself must not claim to provision a public domain or cloud
-  host.
+## Yêu cầu bảo mật và độ tin cậy
 
-## Security and reliability requirements
+- Bắt buộc xác thực và phân quyền trên mọi yêu cầu xem trạng thái, xóa hoặc
+  tải kết quả của tác vụ.
+- Dùng hàm băm mật khẩu cho thông tin xác thực SQLite; không lưu hoặc ghi log
+  mật khẩu dạng rõ. Không cho phép đăng ký tài khoản công khai.
+- Giới hạn tần suất đăng nhập sai và dùng bảo vệ CSRF cho yêu cầu làm thay đổi
+  trạng thái.
+- Dùng vùng lưu trữ tạm riêng cho từng tác vụ, mã tác vụ khó đoán và quy trình
+  dọn dẹp vẫn chạy sau lỗi hoặc khởi động lại.
+- Giữ tệp template thư viện trong vùng lưu trữ máy chủ riêng tư và metadata
+  trong SQLite. Áp dụng giới hạn tổng 500 MB; không xóa template thư viện
+  trong lúc dọn dữ liệu tác vụ sau 24 giờ.
+- Áp dụng các giới hạn sau trước khi xử lý workbook:
+  - Mỗi template dùng lại phải là workbook `.xlsx` có đúng bốn worksheet.
+  - Workbook phản hồi tối đa 25 MB.
+  - Mỗi ảnh tối đa 20 MB.
+  - Tối đa 200 ảnh.
+  - Tổng dữ liệu mỗi yêu cầu tải lên và tổng dữ liệu ZIP sau giải nén tối đa
+    500 MB. Giới hạn tổng riêng cho thư viện template lâu dài cũng là 500 MB.
+- Từ chối loại tệp không hỗ trợ và archive hỏng trước khi xử lý workbook.
+- Không tin cậy tên tệp từ client hoặc đường dẫn trong archive khi tạo đường
+  dẫn hệ thống tệp. Ngăn path traversal và lạm dụng giải nén archive.
+- Trả lỗi xác thực/xử lý rõ ràng; không tiết lộ stack trace, đường dẫn cục bộ,
+  thông tin xác thực hoặc dữ liệu của tác vụ khác.
+- Tác vụ thất bại không được hiển thị như thành công hoặc làm lộ đầu ra chưa
+  hoàn chỉnh.
 
-- Enforce authentication and authorization on every job, status, deletion,
-  and download/save-result request.
-- Use a password-hashing function for SQLite account credentials; never store
-  or log plaintext passwords. Do not provide public account registration.
-- Rate-limit repeated failed login attempts and use CSRF protection for
-  state-changing requests.
-- Use private per-job temporary storage, unpredictable job identifiers, and
-  cleanup that also runs after failures or restarts.
-- Keep persistent template-library files in private server storage and their
-  metadata in SQLite. Enforce the aggregate 500 MB library limit and ensure
-  template-library files are not removed by the per-job 24-hour cleanup.
-- Enforce these upload limits before workbook processing:
-  - each reusable template is an `.xlsx` workbook containing exactly four
-    worksheets;
-  - response workbook: at most 25 MB;
-  - each photo: at most 20 MB;
-  - at most 200 photos;
-  - total data in each upload request and total expanded ZIP contents: at most
-    500 MB. The separate aggregate storage limit for the persistent template
-    library is also 500 MB.
-- Reject unsupported file types and malformed archives before workbook
-  processing.
-- Do not trust client filenames or archive paths when constructing filesystem
-  paths. Prevent path traversal and archive expansion abuse.
-- Return clear validation and processing errors; do not disclose stack traces,
-  credentials, local paths, or data belonging to another job.
-- A failed job must not be presented as successful or expose a partial output.
+## Tiêu chí nghiệm thu
 
-## Acceptance criteria
+1. Người chưa đăng nhập không thể tải đầu vào, xem tác vụ hoặc lấy đầu ra.
+   Admin đã khởi tạo đăng nhập được bằng mật khẩu cấu hình.
+2. SQLite chỉ lưu mã băm mật khẩu. Script đổi mật khẩu bên ngoài cập nhật được
+   mật khẩu admin mà không đưa mật khẩu mới vào lịch sử shell hoặc log ứng
+   dụng.
+3. Ứng dụng khởi động được khi chưa cấu hình template trên máy chủ. Admin có
+   thể tải một template bốn worksheet hợp lệ lên một lần, xem trong thư viện,
+   chọn cho nhiều tác vụ và xóa khỏi thư viện.
+4. Bản xem trước báo mã khóa, số lượng đầu vào và chỉ rõ số ảnh thiếu, không
+   dùng được hoặc trùng mà không làm lộ dữ liệu từng học viên.
+5. Tác vụ hợp lệ tạo workbook đạt toàn bộ tiêu chí áp dụng trong
+   [đặc tả workbook](./ENROLLMENT_EXCEL_SPEC.md), gồm ảnh **Place in Cell**
+   nguyên bản và giữ đủ độ phân giải pixel nguồn.
+6. Phát triển Windows chạy trên loopback với SQLite, không cần OIDC, DNS công
+   khai hoặc Docker.
+7. Tạo workbook được trong Linux Docker container mà không cần cài Excel.
+8. Người dùng lưu được kết quả vào thư mục đã chọn ở trình duyệt hỗ trợ và
+   tải xuống được ở mọi trình duyệt được hỗ trợ.
+9. Bản sao template của tác vụ và các tệp khác được cách ly giữa các tác vụ,
+   không bị ghi log dưới dạng dữ liệu cá nhân và bị xóa trong vòng 24 giờ
+   hoặc sớm hơn theo yêu cầu. Template gốc trong thư viện chỉ bị xóa khi
+   admin chủ động yêu cầu.
+10. Giới hạn dung lượng tệp và giải nén archive được thực thi; đầu vào không
+    hợp lệ báo lỗi có hướng xử lý và không để lại kết quả có vẻ thành công.
+11. Có thể build và khởi động ứng dụng cùng Caddy bằng Docker Compose theo
+    hướng dẫn cho tên miền đã cấu hình.
+12. Khi tên workbook phản hồi có mã khóa `2.18`, placeholder `2.xx` trong tên
+    file đầu ra và mã khóa hiện có trong tên worksheet/văn bản template được
+    thay bằng `2.18`; số không liên quan và dữ liệu phản hồi được giữ nguyên.
+13. Khi tên workbook phản hồi có mã khóa `1.53` và template có `1.xx`, tên
+    đầu ra, tên worksheet và văn bản template dùng `1.53`. Nếu phản hồi không
+    có cột `GH`, ô `GH` đích để trống và tác vụ hoàn tất; thiếu trường nguồn
+    bắt buộc khác phải báo lỗi rõ ràng.
+14. Template hợp lệ được lưu thành tệp riêng tư kèm metadata SQLite, tồn tại
+    qua lần khởi động lại và được chọn dùng lại cho nhiều tác vụ mà không phải
+    tải lên lần nữa. Dung lượng tính vào giới hạn tổng 500 MB; upload vượt
+    giới hạn bị từ chối mà không làm thay đổi thư viện hiện có.
+15. Chọn template thư viện sẽ sao chép nó vào thư mục riêng của tác vụ mới.
+    Xóa mục thư viện xóa tệp gốc nhưng không ảnh hưởng tác vụ đã có bản sao
+    hoặc thời hạn 24 giờ của tác vụ đó.
+16. Template không hợp lệ không bao giờ được thêm vào thư viện. Chỉ admin đã
+    xác thực được liệt kê, tải lên, chọn hoặc xóa template. Nếu xóa tệp thất
+    bại, mục thư viện vẫn hiển thị để thử lại.
+17. Workbook phản hồi và ảnh thuộc phạm vi từng tác vụ, được xóa theo thời
+    hạn hiện có 24 giờ hoặc khi người dùng xóa sớm hơn; không lưu chúng trong
+    thư viện template.
+18. Trên Windows, launcher có thể cài Docker Desktop bằng `winget` chỉ sau
+    khi người dùng xác nhận, hoặc tiếp tục nếu Docker Desktop đã có. Launcher
+    thông báo nếu cần quyền quản trị, cài WSL 2 hoặc khởi động lại Windows,
+    không tuyên bố triển khai sẵn sàng khi các bước đó chưa hoàn tất.
+19. Launcher Windows chỉ tạo `.env` khi file chưa tồn tại. Launcher hỏi tên
+    miền công khai và mật khẩu admin khởi tạo, tạo secret ứng dụng mạnh,
+    không hiển thị/ghi log mật khẩu và không ghi đè cấu hình triển khai đang
+    có.
+20. Launcher kiểm tra cấu hình Compose, build và khởi động app cùng Caddy,
+    chờ kiểm tra tình trạng app và báo URL HTTPS cùng các điều kiện DNS,
+    firewall hoặc chứng chỉ còn phụ thuộc môi trường bên ngoài.
+21. Sau khi người dùng xác nhận rõ ràng, launcher cấu hình chạy sau khi người
+    dùng Windows đăng nhập. Tại thời điểm đăng nhập, launcher khởi chạy
+    Docker Desktop nếu cần, chờ Docker Engine sẵn sàng rồi chạy Compose.
+    Không khởi chạy trước khi đăng nhập và không cài như Windows service.
+    Container app và Caddy giữ chính sách tự khởi động lại.
+22. Launcher không xóa hoặc tạo lại volume lâu dài trong quá trình deploy
+    thông thường hay cập nhật. Dữ liệu SQLite, template tải lên và dữ liệu
+    chứng chỉ/cấu hình Caddy còn nguyên sau khi build lại container.
+23. Launcher Linux xác minh Docker Engine và plugin Compose đã có, không cài
+    hoặc thay đổi gói hệ thống. Chỉ tạo cấu hình triển khai khi chưa có, tạo
+    `APP_SECRET_KEY` mạnh, yêu cầu nhập mật khẩu admin khởi tạo không hiển
+    thị/ghi log và không ghi đè cấu hình hiện có.
+24. Triển khai Linux kết nối được với hệ thống Caddy Compose có sẵn qua đường
+    dẫn cấu hình. Service web chạy trên network Docker bên ngoài hiện có của
+    Caddy sau khi kiểm tra tình trạng web; không khởi chạy Caddy thứ hai và
+    không mở cổng web ra host. Cổng nội bộ 8000 của web có thể trùng cổng nội
+    bộ 8000 của API vì chúng thuộc container khác nhau; Caddy định tuyến theo
+    tên service (`web:8000` và `api:8000`).
+25. Với cấu hình Caddy hiện có, launcher Linux chỉ đổi upstream của site HTTPS
+    mặc định từ `web:3000` thành `web:8000` trên Docker network riêng tư.
+    Truy cập ứng dụng mới tại `https://hoctruongsinhhoc.ddns.net/` bằng cổng
+    HTTPS mặc định, không có hậu tố cổng. URL service cũ
+    `https://hoctruongsinhhoc.ddns.net:8000/` được giữ nguyên; launcher giữ
+    site API đang chạy trên cổng Caddy 8443 và không thay đổi chuyển tiếp
+    cổng ở host/router.
+26. Trước khi thay đổi định tuyến Caddy, launcher lưu cấu hình gốc, xác thực
+    Caddyfile đã cập nhật và chỉ reload Caddy sau khi kiểm tra tình trạng web
+    thành công. Nếu xác thực hoặc reload thất bại, launcher phục hồi Caddyfile
+    gốc và báo lỗi; không được báo triển khai thành công.
+27. Cập nhật và khởi động lại trong môi trường Linux giữ nguyên volume dữ
+    liệu web và Caddy hiện có. Quy trình triển khai thông thường không xóa
+    volume lâu dài.
 
-1. An unauthenticated user cannot upload inputs, inspect a job, or obtain its
-   output. The initialized admin can sign in with the configured initial
-   password.
-2. The SQLite database stores only password hashes. The external password
-   script changes the admin password without placing the new password in shell
-   history or application logs.
-3. The app starts without a server-side template configured. The admin can
-   upload a valid four-sheet template once, see it in the library, select it
-   for multiple jobs, and delete it from the library.
-4. Validation reports the course identifier and input counts and identifies
-   missing, unused, or ambiguous photo numbers without exposing student rows.
-5. A valid job produces a workbook that passes all applicable acceptance
-   criteria in `ENROLLMENT_EXCEL_SPEC.md`, including true Place in Cell images
-   with full source pixel dimensions.
-6. Windows development works on loopback with SQLite and no OIDC, public DNS,
-   or Docker requirement.
-7. Generation works inside a Linux Docker container with no Excel installation
-   or COM dependency.
-8. A user can save the result to a locally chosen folder where supported, and
-   can download it in all supported browsers.
-9. Each job's template copy and other files are isolated from other jobs, are
-   not logged as personal data, and are removed within 24 hours or earlier on
-   user request. A persistent template-library original is removed only when
-   the admin explicitly deletes it.
-10. File-size and archive-expansion limits are enforced, and invalid inputs
-   produce actionable errors without leaving a successful-looking result.
-11. The application and Caddy can be built and started using documented Docker
-   Compose commands for the configured public domain.
-12. When a response filename contains course identifier `2.18`, a `2.xx`
-    placeholder in the output filename and the existing course identifier in
-    worksheet names and template-originated cell text are replaced with
-    `2.18`; unrelated numbers and response values remain unchanged.
-13. When a response filename contains course identifier `1.53` and the
-    uploaded template contains `1.xx`, the output filename, worksheet names,
-    and template-originated text use `1.53`. If the response workbook has no
-    `GH` column, destination `GH` cells are blank and the job completes;
-    missing any other required source field produces a clear error.
-14. A valid template upload is stored as a private file with metadata in
-    SQLite, survives application restart, and can be selected for multiple
-    jobs without being uploaded again. Its size contributes to the 500 MB
-    aggregate template-library limit; an upload exceeding that limit fails
-    without changing the existing library.
-15. Selecting a library template copies it into the new job's private
-    directory. Deleting the library entry removes the original file but does
-    not affect existing jobs or their 24-hour expiry.
-16. An invalid template is never added to the library. Only the authenticated
-    admin can list, upload, select, or delete templates. A failed file deletion
-    leaves its library entry visible for retry.
-17. Response workbooks and photos remain job-scoped and are deleted according
-    to the existing 24-hour expiry or earlier user deletion; they are not
-    retained in the template library.
-18. On Windows, the deployment launcher can install Docker Desktop through
-    `winget` only after user confirmation, or continue with an existing
-    Docker Desktop installation. It reports when administrator approval,
-    WSL 2 setup, or a Windows restart is required instead of claiming the
-    deployment is ready.
-19. The Windows deployment launcher creates `.env` only when it does not
-    already exist. It prompts for the public domain and initial admin password,
-    generates a strong application secret, does not echo or log the password,
-    and does not overwrite existing deployment configuration.
-20. The launcher validates the Compose configuration, builds and starts the
-    app and Caddy services, waits for the application health check, and reports
-    the HTTPS URL plus any DNS, firewall, or certificate prerequisites that
-    remain outside the launcher's control.
-21. After explicit user confirmation, the launcher configures a per-user
-    Windows sign-in startup entry. At sign-in, Docker Desktop is started if
-    needed and the Compose services are started after the Docker engine becomes
-    available. The app and Caddy containers retain an automatic restart policy.
-    Startup is after user sign-in, not before sign-in or as a Windows service.
-22. The launcher does not remove or recreate persistent Docker volumes during
-    normal deployment or updates. SQLite data, uploaded templates, and Caddy
-    certificate/configuration data remain available across container rebuilds.
-23. A Linux deployment launcher verifies Docker Engine and the Compose plugin
-    are available and does not install or modify system packages. It creates
-    deployment configuration only when absent, generates a strong
-    `APP_SECRET_KEY`, prompts for the initial admin password without echoing or
-    logging it, and does not overwrite existing configuration.
-24. Linux deployment can target an existing Caddy Compose deployment using a
-    configured path to its Compose file. It starts the web service on the
-    existing external Caddy network, waits for the web health check, and does
-    not start another Caddy or expose the web port on the host. The web
-    container's internal port 8000 may match the API container's internal port
-    8000 because they are separate containers; Caddy routes to them by service
-    name (`web:8000` and `api:8000`).
-25. For the existing Caddy configuration, the Linux launcher updates only the
-    default HTTPS site's upstream from `web:3000` to `web:8000` on the private
-    Docker network. Users reach the new web app at
-    `https://hoctruongsinhhoc.ddns.net/` on the default HTTPS port, without a
-    port suffix. The existing public legacy URL
-    `https://hoctruongsinhhoc.ddns.net:8000/` remains unchanged; the launcher
-    preserves the existing API site on Caddy port 8443 and does not change any
-    host or router port forwarding used by the legacy service.
-26. Before applying the Caddy change, the launcher preserves the original
-    configuration, validates the updated Caddyfile, and reloads the running
-    Caddy service only after the web health check succeeds. If validation or
-    reload fails, it restores the original Caddyfile and reports the failure;
-    it must not report a successful deployment.
-27. Linux deployment updates and restarts preserve existing app, Caddy, and
-    web data volumes. Normal deployment must not remove persistent volumes.
+## Cấu hình triển khai
 
-## Deployment configuration
+- Cấu hình mật khẩu admin khởi tạo và secret ứng dụng bên ngoài mã nguồn.
+  Không phát hành mật khẩu mặc định dùng chung.
+- Cấu hình tên miền công khai cho Caddy và trỏ DNS về host công khai. Host
+  phải cho phép kết nối HTTPS đến và các kết nối xác thực chứng chỉ cần thiết
+  theo cấu hình Caddy được chọn.
+- Giữ secret, cấu hình riêng theo tên miền, cơ sở dữ liệu SQLite và dữ liệu
+  chứng chỉ lâu dài của Caddy trong cấu hình triển khai hoặc volume được bảo
+  vệ, không đưa vào image ứng dụng.
+- Cung cấp điểm vào triển khai Windows `.bat` cho Docker Compose hiện có. Có
+  thể dùng script PowerShell đi kèm để nhập thông tin bảo mật và cấu hình
+  khởi động cùng Windows.
+- Cung cấp điểm vào triển khai Linux Bash cho host Docker Engine hiện có.
+  Script phải kiểm tra Docker Compose và không cài package hay chạy reverse
+  proxy công khai thứ hai.
+- Triển khai Linux nhận đường dẫn Compose của Caddy hiện có dưới dạng cấu
+  hình thay vì mã hóa cứng đường dẫn riêng của máy. Service web tham gia
+  Docker network mà service Caddy dùng và không publish cổng ra host. Cổng
+  nội bộ 8000 có thể trùng với cổng nội bộ API; Caddy phân biệt bằng tên
+  service (`web:8000` và `api:8000`).
+- Khi tích hợp Caddyfile hiện có, chỉ đổi upstream `web:3000` của site HTTPS
+  mặc định thành `web:8000` trên Docker network riêng tư. Giữ URL công khai
+  cũ `https://hoctruongsinhhoc.ddns.net:8000/`, site API và định tuyến Caddy
+  cổng 8443, cùng mọi chuyển tiếp cổng host/router hiện có cho service cũ.
+  Web app mới phục vụ tại tên miền đã cấu hình trên cổng HTTPS mặc định 443,
+  không thêm hậu tố cổng. Giữ nguyên tên miền Caddy hiện có, trạng thái TLS
+  và volume chứng chỉ.
+- Khởi động và kiểm tra tình trạng web trước khi đổi định tuyến Caddy. Giữ
+  bản sao khôi phục của Caddyfile gốc; xác thực cấu hình mới trước khi reload
+  và phục hồi file gốc nếu xác thực/reload thất bại.
+- Không ghi mật khẩu admin khởi tạo vào `.env`, lịch sử shell hoặc log. Sau
+  khi tài khoản admin được tạo, xóa mật khẩu bootstrap khỏi môi trường của
+  container đang chạy mà không đổi mật khẩu hiện có.
+- Nếu Docker Desktop chưa có, đề nghị cài qua `winget` và yêu cầu xác nhận
+  trước khi cài phần mềm. Nếu không có `winget` hoặc cài đặt cần quyền quản
+  trị, thiết lập WSL 2 hay khởi động lại, hãy dừng và chỉ rõ bước tiếp theo;
+  không báo triển khai thành công.
+- Khi cấu hình lần đầu, thu thập tên miền công khai và mật khẩu admin khởi
+  tạo qua tương tác; ẩn ký tự mật khẩu; tạo `APP_SECRET_KEY` bằng nguồn ngẫu
+  nhiên an toàn về mật mã; tạo `.env` nhưng không ghi đè file hiện có. Không
+  bao giờ in hoặc ghi log mật khẩu admin hay secret đã tạo. Giữ `.env` ngoài
+  Git và Docker build context.
+- Xác thực cấu hình Compose trước khi build. Khởi động app và Caddy, chờ
+  health check của app rồi báo URL HTTPS. DNS, firewall/router, khả năng truy
+  cập công khai và cấp chứng chỉ Caddy phụ thuộc cấu hình mạng bên ngoài,
+  không được trình bày như việc launcher đảm bảo.
+- Chỉ khi người dùng xác nhận, cấu hình khởi động sau khi người dùng Windows
+  hiện tại đăng nhập. Nếu cần, khởi chạy Docker Desktop, chờ Docker Engine rồi
+  chạy Compose để service có thể phục hồi khi Engine chưa sẵn sàng ngay.
+  Không cấu hình Windows service chạy trước đăng nhập.
+- Giữ nguyên volume có tên dùng cho SQLite/template và trạng thái Caddy khi
+  build, cập nhật hoặc khởi động lại service. Không dùng lệnh xóa volume trong
+  quá trình deploy thông thường.
 
-- Configure the initial admin password and application secret outside source
-  control. Do not ship a shared default password.
-- Configure the public domain for Caddy and point its DNS to the public host.
-  The host must allow inbound HTTPS and the certificate-challenge traffic
-  required by the selected Caddy configuration.
-- Keep secrets, domain-specific values, the SQLite database, and persistent
-  Caddy certificate data in deployment configuration or protected volumes,
-  not in the application image.
-- Provide a Windows `.bat` deployment entry point for the existing Docker
-  Compose deployment. It may use a companion PowerShell helper for secure
-  prompts and Windows startup integration.
-- Provide a Linux Bash deployment entry point for an existing Docker Engine
-  host. It must check that Docker Compose is available and must not install
-  packages or start a second public reverse proxy.
-- Linux deployment must accept the path to the existing Caddy Compose file as
-  configuration rather than hard-coding a machine-specific filesystem path.
-  The web service must join the external Docker network used by that Caddy
-  service and remain private from host-published ports. Its internal port 8000
-  may match the API container's internal port 8000; Caddy distinguishes them
-  by service name (`web:8000` versus `api:8000`).
-- When integrating with the existing Caddyfile, change only the default HTTPS
-  site's `web:3000` upstream to `web:8000` on the private Docker network.
-  Preserve the existing public legacy URL
-  `https://hoctruongsinhhoc.ddns.net:8000/`, the API site and its Caddy port
-  8443 routing, and any host/router port forwarding used by the legacy
-  service. The new web app is served at the configured domain on default HTTPS
-  port 443, with no port suffix. Preserve the existing Caddy domain, TLS state,
-  and certificate volumes.
-- Start and health-check the web service before changing Caddy routing. Keep a
-  recoverable copy of the original Caddyfile; validate the updated config
-  before reload, and restore the original config if validation or reload fails.
-- Do not write the initial admin password to `.env`, shell history, or logs.
-  Clear the bootstrap password from the running container environment after
-  the initial account has been created, without changing an existing password.
-- If Docker Desktop is missing, offer installation through `winget` and require
-  confirmation before installing software. If `winget` is unavailable or
-  installation requires administrator approval, WSL 2 setup, or a restart,
-  stop and explain the required next step; do not report a successful deploy.
-- For first-time setup, collect the public domain and initial admin password
-  interactively, hide password entry, generate a cryptographically strong
-  `APP_SECRET_KEY`, and create `.env` without overwriting an existing file.
-  Keep `.env` excluded from source control and the Docker build context. Never
-  print or log the admin password or generated secret.
-- Validate the Compose configuration before building. Start the app and Caddy,
-  wait for the app health check, and report the HTTPS URL. DNS propagation,
-  inbound firewall/router configuration, public reachability, and Caddy
-  certificate issuance depend on external network setup and must not be
-  represented as guaranteed by the launcher.
-- On explicit confirmation, configure startup after the current Windows user
-  signs in. Start Docker Desktop if needed, wait for the Docker engine, then
-  run Compose so services recover even if the engine was not ready immediately.
-  Do not configure a pre-login Windows service.
-- Preserve the named volumes for SQLite/template storage and Caddy state when
-  building, updating, or restarting services. Never use a volume-removal
-  command as part of normal deployment.
+## Ngoài phạm vi
 
-## Out of scope
-
-- Editing the response workbook or template.
-- Anonymous public processing.
-- Persisting job state, template copies, response workbooks, photos, or outputs
-  beyond the 24-hour retention period. Persistent library templates remain
-  until the admin explicitly deletes them.
-- Provisioning a cloud account, public domain, or hosting infrastructure.
-- Changing any workbook behavior defined in `ENROLLMENT_EXCEL_SPEC.md`.
+- Chỉnh sửa workbook phản hồi hoặc template.
+- Cho phép xử lý công khai ẩn danh.
+- Lưu trạng thái tác vụ, bản sao template, workbook phản hồi, ảnh hoặc đầu
+  ra quá thời hạn 24 giờ. Template gốc trong thư viện được giữ cho đến khi
+  admin chủ động xóa.
+- Cấp tài khoản cloud, tên miền công khai hoặc hạ tầng lưu trữ.
+- Thay đổi hành vi workbook được quy định trong
+  [đặc tả tạo workbook](./ENROLLMENT_EXCEL_SPEC.md).

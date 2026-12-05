@@ -4,18 +4,15 @@ __pycache__
 *.py[cod]
 *.log
 .env
-.env.local
-.env.linux
+.env.*
 local-data
 .pytest_cache
 .mypy_cache
 .ruff_cache
 tests
 anh
-anh22
-chua
-xong
+input
+input-template
 *.xlsx
-!2.x.DS Phân công GH mở LX học viên Trung cấp Online - ddmmyyy.xlsx
 *.zip
 ~$*
