@@ -1,0 +1,10 @@
+.env
+.env.local
+.venv/
+__pycache__/
+*.py[cod]
+local-data/
+output-test/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

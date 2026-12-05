@@ -1,0 +1,20 @@
+.git
+.venv
+__pycache__
+*.py[cod]
+*.log
+.env
+.env.local
+local-data
+.pytest_cache
+.mypy_cache
+.ruff_cache
+tests
+anh
+anh22
+chua
+xong
+*.xlsx
+!2.x.DS Phân công GH mở LX học viên Trung cấp Online - ddmmyyy.xlsx
+*.zip
+~$*

@@ -1,0 +1,227 @@
+# Ứng dụng web tạo workbook học viên
+
+Ứng dụng web có đăng nhập, dùng để tạo workbook Excel gồm bốn trang tính từ
+file phản hồi và ảnh học viên. Ứng dụng giữ định dạng của workbook mẫu và đặt
+ảnh theo kiểu Excel **Place in Cell**.
+
+## Cấu trúc mã nguồn
+
+```text
+project/
+|-- create_enrollment_excel.py       # Bộ tạo workbook dùng chung cho CLI và web
+|-- webapp/
+|   |-- app.py                       # Flask, đăng nhập, API, tác vụ và SQLite
+|   |-- run_local.py                 # Chạy web app trên localhost Windows
+|   |-- templates/
+|   |   `-- index.html               # Giao diện web
+|   `-- static/
+|       |-- app.js                   # Gửi biểu mẫu và theo dõi tác vụ
+|       `-- styles.css               # Kiểu giao diện
+|-- scripts/
+|   `-- set_admin_password.py        # Đổi mật khẩu admin
+|-- tests/
+|   |-- test_create_enrollment_excel.py
+|   `-- test_web_app.py
+|-- ENROLLMENT_EXCEL_SPEC.md         # Đặc tả bộ tạo workbook
+|-- ENROLLMENT_WEB_SPEC.md           # Đặc tả ứng dụng web
+|-- requirements.txt                # Thư viện Python
+|-- Dockerfile
+|-- docker-compose.yml
+`-- Caddyfile                       # Reverse proxy HTTPS
+```
+
+Web app gọi bộ tạo workbook ở thư mục gốc; cùng chức năng cũng có thể chạy
+độc lập bằng CLI. Các thư mục `.venv`, `input`, `input-template`, `local-data`
+và `output-test` là môi trường hoặc dữ liệu cục bộ, không phải mã nguồn. Không
+xóa `local-data` nếu cần giữ database và tác vụ đã tải lên.
+
+## Chạy ứng dụng web trên Windows (localhost)
+
+### 1. Chuẩn bị file cấu hình
+
+Mở PowerShell tại thư mục gốc của dự án, sau đó sao chép file cấu hình mẫu:
+
+```powershell
+Copy-Item .\.env.local.example .\.env.local
+```
+
+Mở `.env.local`, thay `APP_SECRET_KEY` bằng một chuỗi ngẫu nhiên đủ mạnh và
+thay `ADMIN_INITIAL_PASSWORD` bằng mật khẩu riêng có ít nhất 12 ký tự. Có thể
+tạo secret bằng lệnh:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Không chia sẻ hoặc đưa `.env.local` lên Git.
+
+### 2. Cài thư viện
+
+Nếu môi trường `.venv` đã được tạo, cài các thư viện của dự án bằng lệnh:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+### 3. Khởi động web app
+
+Chạy tại thư mục gốc dự án:
+
+```powershell
+.\.venv\Scripts\python.exe -m webapp.run_local
+```
+
+Khi server chạy, mở trình duyệt tại <http://127.0.0.1:5000> và đăng nhập bằng:
+
+- Tên đăng nhập: `admin`
+- Mật khẩu: giá trị `ADMIN_INITIAL_PASSWORD` trong `.env.local`
+
+Sau khi đăng nhập, tải workbook mẫu Excel có đúng bốn trang tính lên thư viện
+template. Mỗi template chỉ cần tải lên một lần; các template đã lưu sẽ hiện
+trong danh sách để chọn khi tạo tác vụ, hoặc xóa khi không còn dùng. Thư viện
+lưu tối đa 500 MB trong `local-data\templates` và giữ template cho đến khi admin
+xóa. Khi tạo tác vụ, chọn template đã lưu, workbook phản hồi và thư mục ảnh
+(hoặc tệp ZIP ảnh). Response, ảnh và kết quả vẫn được lưu riêng theo tác vụ và
+tự xóa trong vòng 24 giờ. Mã khóa được lấy từ tên workbook phản hồi: nếu tên
+template có placeholder dạng `N.xx` (ví dụ `1.xx` hoặc `2.xx`), tên output sẽ
+thay bằng mã khóa đó (ví dụ `1.xx` thành `1.53`). Nếu response không có cột
+`GH`, các ô `GH` trong kết quả sẽ để trống.
+
+Server chỉ lắng nghe trên máy của bạn (`127.0.0.1`). Không mở cổng hoặc chia
+sẻ chế độ HTTP này cho thiết bị khác hay Internet. Lần chạy đầu tiên sẽ tạo
+cơ sở dữ liệu SQLite và thư mục lưu tác vụ trong `local-data`. Mật khẩu khởi
+tạo chỉ được dùng khi cơ sở dữ liệu chưa có tài khoản admin; sau khi tạo
+tài khoản, có thể xóa `ADMIN_INITIAL_PASSWORD` khỏi `.env.local` rồi khởi động
+lại server.
+
+Để dừng server, quay lại cửa sổ PowerShell đang chạy và nhấn `Ctrl+C`.
+
+### 4. Đổi mật khẩu admin
+
+Chạy script sau để nhập mật khẩu mới một cách tương tác:
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\set_admin_password.py
+```
+
+Mật khẩu không được truyền qua dòng lệnh. Mặc định, script cập nhật
+`local-data\jobs.sqlite3`; các phiên đăng nhập admin hiện tại sẽ bị thu hồi.
+
+## Chạy riêng công cụ tạo workbook
+
+Lệnh sau chạy công cụ độc lập, không khởi động web app:
+
+```powershell
+.\.venv\Scripts\python.exe .\create_enrollment_excel.py
+```
+
+Nếu không truyền `--template`, chương trình mở hộp thoại để chọn file template
+`.xlsx`. File phản hồi và thư mục ảnh `anh` mặc định được tìm trong thư mục gốc
+dự án; nếu dữ liệu của bạn nằm ở vị trí khác, truyền thêm `--responses` và
+`--images`. File kết quả có ngày chạy trong tên và được lưu cạnh template đã
+chọn. Placeholder dạng `N.xx` như `1.xx` và `2.xx` được thay bằng mã khóa
+lấy từ tên file phản hồi. Nếu response không có cột `GH`, các ô `GH` trong kết
+quả sẽ để trống. Khi chạy tự động, truyền `--template` để không mở hộp thoại.
+
+## Chạy bằng Docker
+
+Chế độ này triển khai app và SQLite bằng Docker, dùng Caddy để phục vụ HTTPS
+cho domain công khai. Máy phải có DNS trỏ domain về máy chủ và cho phép kết nối
+đến các cổng TCP 80/443.
+
+### Deploy nhanh trên Windows
+
+1. Nhấn đúp `deploy.bat` tại thư mục dự án. Nếu Docker Desktop chưa có, script
+   hỏi xác nhận trước khi cài qua `winget`. Cài đặt có thể yêu cầu quyền
+   quản trị, WSL 2 hoặc khởi động lại Windows; nếu vậy hãy hoàn tất bước đó rồi
+   chạy lại `deploy.bat`.
+2. Lần đầu, nhập domain công khai. Script tạo `.env` với secret ngẫu nhiên.
+   Không ghi đè `.env` đã tồn tại; nếu file đó còn giá trị mẫu, hãy sửa theo
+   hướng dẫn bên dưới rồi chạy lại.
+3. Có thể nhập mật khẩu admin khởi tạo bằng prompt ẩn. Mật khẩu chỉ được gửi
+   cho lần khởi tạo SQLite, không ghi vào `.env` hoặc log và không thay đổi mật
+   khẩu admin đã có. Để trống nếu database đã khởi tạo.
+4. Script kiểm tra cấu hình, build và chạy app cùng Caddy, rồi chờ app khỏe.
+   Khi HTTPS chưa hoạt động, xác nhận DNS và firewall/router cho phép inbound
+   cổng 80/443; Caddy cũng cần thời gian để lấy chứng chỉ.
+5. Khi được hỏi, nhập `Y` để cấu hình tự chạy sau khi bạn đăng nhập Windows.
+   Script sẽ mở Docker Desktop nếu cần, chờ Docker sẵn sàng rồi chạy Compose.
+   Điều này không chạy trước khi đăng nhập Windows. Log lỗi của bước tự khởi
+   động nằm tại `%LOCALAPPDATA%\EnrollmentWorkbook\deploy-startup.log`.
+
+Để tắt tự khởi động, mở `shell:startup` trong File Explorer và xóa shortcut
+`Enrollment Workbook Docker`. Docker Desktop, Internet và máy chủ vẫn cần hoạt
+động để website công khai truy cập được.
+
+### Cấu hình hoặc deploy thủ công
+
+Nếu không dùng launcher, cần có Docker Engine với Compose v2. Tạo `.env` từ
+file mẫu, chỉnh `DOMAIN`, `APP_SECRET_KEY` và mật khẩu admin khởi tạo:
+
+1. Sao chép cấu hình mẫu:
+
+   ```powershell
+   Copy-Item .\.env.example .\.env
+   ```
+
+2. Sửa `.env`, đặt `DOMAIN`, `APP_SECRET_KEY` mạnh và
+   `ADMIN_INITIAL_PASSWORD` riêng có ít nhất 12 ký tự. Chỉ giữ mật khẩu khởi
+   tạo trong cấu hình đến khi tài khoản admin được tạo. Không chia sẻ hoặc
+   đưa `.env` lên Git.
+
+3. Kiểm tra cấu hình và khởi động các dịch vụ:
+
+   ```powershell
+   docker compose config --quiet
+   docker compose up --build -d
+   docker compose ps
+   docker compose logs -f caddy app
+   ```
+
+4. Mở `https://TEN_MIEN_CUA_BAN` và đăng nhập với tên `admin`, cùng mật khẩu
+   `ADMIN_INITIAL_PASSWORD` đã cấu hình. Khi DNS và kết nối mạng phù hợp, Caddy
+   sẽ tự xin và gia hạn chứng chỉ HTTPS.
+
+Trong giao diện web, tải template Excel có đúng bốn trang tính lên thư viện một
+lần, rồi chọn lại khi tạo các tác vụ sau. Template được lưu trong volume dữ liệu
+riêng của ứng dụng, không được chép vào Docker image; thư viện có giới hạn tổng
+500 MB và template được giữ đến khi admin xóa. Response, ảnh và kết quả của từng
+tác vụ vẫn được tự xóa trong vòng 24 giờ.
+
+Sau khi tài khoản admin được tạo, xóa `ADMIN_INITIAL_PASSWORD` khỏi `.env` và
+tạo lại container ứng dụng để mật khẩu không còn trong môi trường của
+container khi deploy thủ công. Launcher tự tạo cấu hình tạm chỉ chứa biến
+bootstrap rỗng khi khởi động lại app; nếu `.env` đã có mật khẩu từ cấu hình thủ
+công, launcher giữ nguyên file đó nên hãy xóa giá trị này sau khi khởi tạo để
+tránh lộ mật khẩu trong các lần chạy Compose thủ công:
+
+```powershell
+docker compose up -d --force-recreate app
+```
+
+Dữ liệu SQLite và trạng thái chứng chỉ Caddy được lưu trong Docker volume.
+Service `app` không được mở trực tiếp ra host; không công khai cổng 8000 hoặc
+volume dữ liệu.
+
+Đổi mật khẩu bên trong container đang chạy:
+
+```powershell
+docker compose exec app python scripts/set_admin_password.py --database /var/lib/enrollment-web/jobs.sqlite3
+```
+
+Dừng các dịch vụ nhưng vẫn giữ dữ liệu:
+
+```powershell
+docker compose down
+```
+
+## Chạy kiểm thử
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+node --check .\webapp\static\app.js
+```
+
+Kiểm thử tích hợp với Excel trên Windows chỉ chạy khi máy đã cài Microsoft
+Excel. Trước khi đưa vào sử dụng thực tế, hãy build và chạy image Linux, sau
+đó mở workbook kết quả bằng Excel để xác minh.

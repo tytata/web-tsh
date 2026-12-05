@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Tạo danh sách học viên</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="{{ url_for('index') }}" aria-label="Trang chủ">
+        <span class="brand-mark">DS</span>
+        <span class="brand-copy">
+          <strong>TRUNG CẤP DƯỠNG SINH</strong>
+          <span>Công cụ hồ sơ học viên</span>
+        </span>
+      </a>
+      {% if user %}
+        <div class="account">
+          <span class="account-name">{{ user.display }}</span>
+          <form action="{{ url_for('logout') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="text-button" type="submit">Đăng xuất</button>
+          </form>
+        </div>
+      {% else %}
+        <span class="secure-label"><span class="status-dot"></span> Khu vực bảo mật</span>
+      {% endif %}
+    </header>
+
+    <main class="page-shell">
+      {% if user %}
+        <section class="intro">
+          <p class="eyebrow">QUY TRÌNH TẠO HỒ SƠ</p>
+          <h1>Tạo danh sách học viên</h1>
+          <p class="intro-copy">
+            Chọn workbook mẫu, tải workbook phản hồi và ảnh đánh số. Hệ thống
+            giữ nguyên bố cục mẫu và đặt ảnh trực tiếp trong ô.
+          </p>
+        </section>
+
+        <section class="workspace" aria-label="Tạo workbook">
+          <div class="step-heading">
+            <span class="step-number">01</span>
+            <div>
+              <h2>Chọn template và tệp đầu vào</h2>
+              <p>Chỉ bạn mới xem được các tệp trong tác vụ của mình.</p>
+            </div>
+          </div>
+
+          <section class="template-library" aria-labelledby="template-library-title">
+            <div class="template-library-heading">
+              <div>
+                <h3 id="template-library-title">Template đã lưu</h3>
+                <p>Tải template một lần, sau đó chọn lại cho từng tác vụ.</p>
+              </div>
+              <form id="template-upload-form" enctype="multipart/form-data">
+                <label class="template-file-picker" for="template-file">
+                  <span id="template-file-name">Chọn template .xlsx</span>
+                  <input
+                    id="template-file"
+                    name="template_file"
+                    type="file"
+                    accept=".xlsx"
+                    required
+                  >
+                </label>
+                <button class="secondary-button" id="upload-template-button" type="submit">
+                  Tải template lên
+                </button>
+              </form>
+            </div>
+            <div
+              class="template-list"
+              id="template-list"
+              aria-live="polite"
+            >
+              {% for template in templates %}
+                <article class="template-row" data-template-id="{{ template.id }}">
+                  <label class="template-choice">
+                    <input
+                      type="radio"
+                      name="template_id"
+                      value="{{ template.id }}"
+                      form="workbook-form"
+                      required
+                    >
+                    <span class="template-details">
+                      <strong>{{ template.filename }}</strong>
+                      <span>{{ template.size_label }} · Tải lên {{ template.uploaded_at }}</span>
+                    </span>
+                  </label>
+                  <button
+                    class="delete-template"
+                    type="button"
+                    aria-label="Xóa template {{ template.filename }}"
+                  >Xóa</button>
+                </article>
+              {% else %}
+                <p class="template-empty">Chưa có template. Hãy tải template Excel lên trước.</p>
+              {% endfor %}
+            </div>
+            <p
+              class="template-storage-usage"
+              id="template-storage-usage"
+              data-used="{{ template_storage_size }}"
+              data-limit="{{ template_storage_limit }}"
+            >
+              Đã dùng {{ "%.1f"|format(template_storage_size / (1024 * 1024)) }} MB
+              / {{ "%.0f"|format(template_storage_limit / (1024 * 1024)) }} MB
+            </p>
+          </section>
+
+          <form id="workbook-form" enctype="multipart/form-data">
+            <div class="input-grid">
+              <label class="upload-card" for="response-file">
+                <span class="upload-icon" aria-hidden="true">XLSX</span>
+                <span class="upload-title">Workbook phản hồi</span>
+                <span class="upload-description">Chọn một tệp .xlsx</span>
+                <span class="browse-button">Duyệt tệp</span>
+                <span class="selected-file" id="response-name">Chưa chọn tệp</span>
+                <input
+                  id="response-file"
+                  name="response_file"
+                  type="file"
+                  accept=".xlsx"
+                  required
+                >
+              </label>
+
+              <label class="upload-card" for="photo-folder">
+                <span class="upload-icon folder-icon" aria-hidden="true">ẢNH</span>
+                <span class="upload-title">Thư mục ảnh học viên</span>
+                <span class="upload-description">
+                  Tên ảnh bắt đầu bằng STT, ví dụ 1.HocVien.jpg
+                </span>
+                <span class="browse-button">Chọn thư mục</span>
+                <span class="selected-file" id="photo-folder-name">
+                  Có thể bỏ qua nếu chưa có ảnh
+                </span>
+                <input
+                  id="photo-folder"
+                  name="images"
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.bmp,.gif"
+                  multiple
+                  webkitdirectory
+                  directory
+                >
+              </label>
+            </div>
+
+            <div class="zip-fallback">
+              <label for="photo-zip">Hoặc chọn ZIP ảnh nếu trình duyệt không hỗ trợ thư mục</label>
+              <input id="photo-zip" name="images_zip" type="file" accept=".zip">
+            </div>
+
+            <div class="limit-note">
+              <span class="status-dot"></span>
+              Template 4 trang tính · thư viện template tối đa 500 MB · workbook phản hồi
+              tối đa 25 MB · mỗi ảnh 20 MB · tối đa 200 ảnh · tổng dữ liệu 500 MB
+            </div>
+
+            <div class="form-actions">
+              <p class="privacy-note">
+                Workbook phản hồi, ảnh và kết quả tự xóa trong vòng 24 giờ.
+              </p>
+              <button class="primary-button" id="validate-button" type="submit">
+                Kiểm tra đầu vào <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </form>
+
+          <div class="message-panel" id="error-panel" role="alert" hidden></div>
+
+          <section class="review-panel" id="review-panel" aria-live="polite" hidden>
+            <div class="step-heading compact-heading">
+              <span class="step-number">02</span>
+              <div>
+                <h2>Xác nhận thông tin</h2>
+                <p>Không hiển thị dữ liệu cá nhân trong phần xem trước.</p>
+              </div>
+            </div>
+            <dl class="summary-grid">
+              <div class="summary-file">
+                <dt>Workbook phản hồi</dt>
+                <dd id="summary-response">—</dd>
+              </div>
+              <div><dt>Mã khóa</dt><dd id="summary-course">—</dd></div>
+              <div><dt>Số dòng học viên</dt><dd id="summary-students">—</dd></div>
+              <div><dt>Ảnh có STT hợp lệ</dt><dd id="summary-images">—</dd></div>
+            </dl>
+            <ul class="warning-list" id="warning-list" hidden></ul>
+            <div class="review-actions">
+              <span class="review-hint">Ảnh được ghép theo STT, không theo tên học viên.</span>
+              <button class="primary-button" id="generate-button" type="button">
+                Tạo workbook <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="progress-panel" id="progress-panel" aria-live="polite" hidden>
+            <div class="progress-indicator" aria-hidden="true"></div>
+            <div>
+              <strong id="progress-title">Đang xử lý workbook</strong>
+              <p id="progress-detail">Đang kiểm tra và tạo file Excel…</p>
+            </div>
+          </section>
+
+          <section class="result-panel" id="result-panel" aria-live="polite" hidden>
+            <span class="result-check" aria-hidden="true">✓</span>
+            <div class="result-content">
+              <p class="eyebrow">HOÀN TẤT</p>
+              <h2>Workbook đã sẵn sàng</h2>
+              <p class="result-filename" id="result-filename"></p>
+              <p class="result-expiry">Tệp tạm sẽ tự xóa trong vòng 24 giờ.</p>
+              <div class="result-actions">
+                <button class="primary-button" id="save-folder-button" type="button">
+                  Lưu vào thư mục…
+                </button>
+                <a class="secondary-button" id="download-link" href="#">
+                  Tải xuống
+                </a>
+              </div>
+              <p class="save-hint" id="save-hint" role="status"></p>
+            </div>
+          </section>
+        </section>
+
+        <section class="steps-strip" aria-label="Các bước">
+          <div><span>1</span><strong>Tải tệp</strong></div>
+          <div><span>2</span><strong>Kiểm tra</strong></div>
+          <div><span>3</span><strong>Tạo & lưu</strong></div>
+        </section>
+
+        {% if jobs %}
+          <section class="history-section">
+            <div class="history-heading">
+              <div>
+                <p class="eyebrow">TÁC VỤ CỦA BẠN</p>
+                <h2>Lịch sử gần đây</h2>
+              </div>
+            </div>
+            <div class="job-list" id="job-list">
+              {% for job in jobs %}
+                <article class="job-row" data-job-id="{{ job.id }}">
+                  <div class="job-symbol">X</div>
+                  <div class="job-description">
+                    <strong>Khóa {{ job.course_id }} · {{ job.student_count }} học viên</strong>
+                    <span>{{ job.image_count }} ảnh · {{ job.status }}</span>
+                  </div>
+                  {% if job.status == "completed" %}
+                    <a class="job-download" href="{{ url_for('download_job', job_id=job.id) }}">Tải</a>
+                  {% endif %}
+                  <button class="delete-job" type="button" aria-label="Xóa tác vụ">×</button>
+                </article>
+              {% endfor %}
+            </div>
+          </section>
+        {% endif %}
+
+        <footer class="privacy-footer">
+          <span class="lock-mark" aria-hidden="true">●</span>
+          Workbook và ảnh chỉ dùng để tạo file; không ghi dữ liệu học viên vào log.
+        </footer>
+      {% else %}
+        <section class="signin-card">
+          <p class="eyebrow">TRUY CẬP ĐƯỢC BẢO VỆ</p>
+          <h1>Đăng nhập để tiếp tục</h1>
+          <p class="intro-copy">
+            Đăng nhập bằng tài khoản quản trị để sử dụng công cụ tạo workbook.
+          </p>
+          {% if login_error %}
+            <div class="message-panel" role="alert">{{ login_error }}</div>
+          {% endif %}
+          <form class="signin-form" action="{{ url_for('login') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="username">Tên đăng nhập</label>
+            <input
+              id="username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              required
+            >
+            <label for="password">Mật khẩu</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            >
+            <button class="primary-button signin-button" type="submit">
+              Đăng nhập <span aria-hidden="true">→</span>
+            </button>
+          </form>
+          <p class="signin-note">Không có đăng ký tài khoản công khai.</p>
+        </section>
+      {% endif %}
+    </main>
+  </body>
+</html>
