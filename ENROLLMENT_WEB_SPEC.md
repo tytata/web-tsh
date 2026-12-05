@@ -2,30 +2,33 @@
 
 ## Mục đích
 
-Cung cấp giao diện web có xác thực để tạo workbook học viên bốn trang tính từ
-workbook phản hồi và thư mục ảnh học viên được đánh số. Phát triển và kiểm thử
-ứng dụng trên Windows qua localhost trước, sau đó chạy cùng ứng dụng và lược
-đồ SQLite trong Docker trên Linux. Giữ nguyên hành vi workbook đã được duyệt
-trong [đặc tả tạo workbook](./ENROLLMENT_EXCEL_SPEC.md).
+Cung cấp chức năng chuyển workbook học viên bốn trang tính từ workbook phản
+hồi và thư mục ảnh được đánh số, tích hợp vào hệ thống Trường Sinh học. Phần
+xử lý workbook tiếp tục chạy bằng Python; giao diện người dùng thuộc ứng dụng
+React và API nội bộ thuộc dịch vụ converter. Giữ nguyên hành vi workbook đã
+được duyệt trong [đặc tả tạo workbook](./ENROLLMENT_EXCEL_SPEC.md). Kiến trúc
+liên kết, xác thực dùng chung, database và triển khai toàn hệ thống được quy
+định trong [đặc tả tích hợp hệ thống](./SYSTEM_INTEGRATION_SPEC.md).
 
 ## Người dùng và quyền truy cập
 
-- Người dùng phải đăng nhập bằng tên người dùng và mật khẩu trước khi tải
-  tệp lên, tạo tác vụ hoặc lấy kết quả. Không có chức năng đăng ký công khai.
-- Lưu tài khoản trong SQLite; chỉ lưu mã băm mật khẩu, tuyệt đối không lưu
-  mật khẩu dạng rõ. Tên tài khoản khởi tạo là `admin`; chỉ tạo tài khoản này
-  khi chưa có tài khoản admin, bằng mật khẩu khởi tạo được cấu hình riêng tư
-  qua môi trường. Không đưa mật khẩu mặc định có thể sử dụng vào mã nguồn hoặc
-  image ứng dụng và không tự đặt lại mật khẩu đã tồn tại khi khởi động.
-- Cung cấp script quản lý mật khẩu riêng để cập nhật mã băm mật khẩu admin
-  trong cơ sở dữ liệu SQLite đã cấu hình. Script phải yêu cầu nhập mật khẩu
-  tương tác thay vì nhận mật khẩu qua tham số dòng lệnh và không ghi mật khẩu
-  vào log.
-- Khi phát triển trên Windows, web server chỉ bind vào `127.0.0.1` và chỉ cho
-  phép HTTP để kiểm thử trên máy cục bộ. Không đưa chế độ này ra mạng.
-- Khi triển khai Docker, lưu SQLite trong Docker volume riêng tư, giữ service
-  ứng dụng ở phía sau Caddy và phục vụ lưu lượng bên ngoài qua HTTPS. Không
-  dùng cấu hình HTTP phát triển cục bộ cho triển khai công khai.
+- Strapi là nguồn danh tính và vai trò duy nhất. Người dùng phải đăng nhập
+  bằng tài khoản do hệ thống quản lý; chỉ admin được tải template, tải đầu
+  vào, tạo tác vụ hoặc lấy kết quả converter.
+- Converter production không lưu tài khoản hoặc mật khẩu người dùng riêng,
+  không có tài khoản admin bootstrap riêng và không tự xác thực quyền dựa
+  trên role do client gửi.
+- Mọi thao tác converter phải được xác thực và phân quyền phía máy chủ. Cơ
+  chế xác minh danh tính/quyền giữa converter và Strapi phải tuân theo
+  [đặc tả tích hợp hệ thống](./SYSTEM_INTEGRATION_SPEC.md).
+- Bí mật xác thực service-to-service chỉ được lưu trong môi trường máy chủ,
+  không đưa vào frontend, Git, image hoặc log. Không dùng API key nhúng trong
+  ứng dụng React làm cơ chế phân quyền.
+- Khi phát triển cục bộ, các service chỉ bind vào localhost hoặc Docker
+  network cục bộ. Không đưa cấu hình phát triển ra Internet.
+- Khi triển khai Docker, lưu database và tệp converter trong volume riêng
+  tư, giữ các service ứng dụng phía sau Caddy và phục vụ lưu lượng công khai
+  qua HTTPS.
 - Giữ tệp của từng tác vụ ở chế độ riêng tư, không cho tác vụ hoặc người dùng
   khác truy cập.
 - Thư viện template dùng lại chỉ dành cho admin đã xác thực.
@@ -42,7 +45,7 @@ trong [đặc tả tạo workbook](./ENROLLMENT_EXCEL_SPEC.md).
 
 ## Luồng người dùng và giao diện
 
-1. Người dùng mở ứng dụng và đăng nhập bằng tài khoản admin đã khởi tạo.
+1. Người dùng đăng nhập bằng tài khoản Strapi có vai trò admin.
 2. Admin có thể tải template `.xlsx` gồm bốn worksheet lên thư viện dùng lại.
    Ứng dụng xác thực template và hiển thị tên file, dung lượng, thời gian tải
    lên. Admin có thể chọn template cho tác vụ hoặc xóa template đã lưu.
@@ -77,10 +80,10 @@ tiến độ và kết quả.
 - Admin tải template `.xlsx` có bốn worksheet lên thư viện một lần. Xác thực
   workbook được hỗ trợ trước khi thêm vào thư viện. Ứng dụng không được yêu
   cầu template cấu hình sẵn hoặc có mặt trên máy chủ khi khởi động.
-- Lưu workbook template dùng lại dưới dạng tệp trong thư mục con `templates`
-  riêng tư của `STORAGE_ROOT`; lưu mã định danh, tên hiển thị an toàn, dung
-  lượng và thời điểm tải lên trong SQLite. Không lưu nội dung workbook dưới
-  dạng BLOB trong SQLite.
+- Lưu workbook template dùng lại dưới dạng tệp trong vùng lưu trữ riêng tư
+  của converter; lưu mã định danh, tên hiển thị an toàn, dung lượng và thời
+  điểm tải lên trong PostgreSQL, bằng schema do converter sở hữu. Không lưu
+  nội dung workbook dưới dạng BLOB trong database.
 - Giữ template thư viện qua các lần khởi động lại ứng dụng cho đến khi admin
   chủ động xóa. Giới hạn tổng dung lượng thư viện là 500 MB. Nếu tệp mới làm
   vượt giới hạn, từ chối với lỗi rõ ràng và giữ nguyên các template hiện có.
@@ -125,15 +128,16 @@ tiến độ và kết quả.
 
 ## Phát triển cục bộ, Docker và yêu cầu xử lý ảnh
 
-- Tài liệu hóa cách chạy Windows localhost bằng một tệp SQLite ổn định, không
-  cần nhà cung cấp OIDC, tên miền công khai hoặc Caddy.
-- Lược đồ SQLite phải dùng được trong phát triển Windows và Docker. Docker
-  phải giữ cơ sở dữ liệu trong volume riêng để tài khoản còn tồn tại sau khi
-  thay container.
-- Tài liệu hóa cách khởi tạo mật khẩu admin qua cấu hình riêng tư và cách đổi
-  bằng script quản lý mật khẩu.
-- Triển khai Docker phải giữ cơ sở dữ liệu và tệp tải lên riêng tư, sử dụng
-  Caddy để phục vụ tên miền công khai đã cấu hình qua HTTPS.
+- Tài liệu hóa cách chạy các service trên localhost để phát triển mà không
+  cần mở các cổng ứng dụng hoặc database ra Internet.
+- PostgreSQL là hệ quản trị database của hệ thống. Strapi và converter sở
+  hữu schema/migration riêng; Docker phải giữ database trong volume để dữ
+  liệu còn nguyên sau khi thay container.
+- Danh tính admin do Strapi quản lý; không khởi tạo hoặc đổi mật khẩu admin
+  converter độc lập.
+- Triển khai Docker phải giữ database và tệp tải lên riêng tư, sử dụng Caddy
+  làm reverse proxy HTTPS theo cấu hình tên miền trong
+  [đặc tả tích hợp hệ thống](./SYSTEM_INTEGRATION_SPEC.md).
 - Ứng dụng web và xử lý workbook phải chạy được trong Linux Docker container
   mà không cần Microsoft Excel, Windows COM hoặc `pywin32`.
 - Thay bước đặt ảnh trong ô hiện phụ thuộc Excel COM bằng phương pháp xử lý
@@ -145,29 +149,25 @@ tiến độ và kết quả.
   và chạy các kiểm thử hồi quy workbook hiện có trong Linux container. Nếu
   không thể đạt hành vi ảnh trong ô một cách đa nền tảng, dừng và xin duyệt
   thiết kế thay thế; không âm thầm hạ thấp yêu cầu workbook.
-- Cung cấp cấu hình Docker Compose với reverse proxy Caddy để phục vụ ứng dụng
-  qua HTTPS cho tên miền công khai đã cấu hình. Tên miền phải được cấu hình từ
-  bên ngoài và Caddy phải có khả năng xin/gia hạn chứng chỉ HTTPS.
-- Hỗ trợ triển khai web app cạnh một hệ thống Docker Linux hiện có mà Caddy
-  đã chiếm các cổng HTTP/HTTPS công khai. Ở chế độ này, chỉ chạy service web,
-  nối vào network Caddy hiện có và dùng Caddy đó làm reverse proxy công khai.
-  Không chạy Caddy thứ hai và không publish cổng web ra máy host.
+- Định tuyến, Compose, Caddy, hostname và triển khai tích hợp được quy định
+  trong [đặc tả tích hợp hệ thống](./SYSTEM_INTEGRATION_SPEC.md). Converter
+  không tự quản lý một reverse proxy công khai độc lập.
 - Bản thân ứng dụng không được tuyên bố tự cấp tên miền công khai hoặc máy
   chủ đám mây.
 
 ## Yêu cầu bảo mật và độ tin cậy
 
-- Bắt buộc xác thực và phân quyền trên mọi yêu cầu xem trạng thái, xóa hoặc
-  tải kết quả của tác vụ.
-- Dùng hàm băm mật khẩu cho thông tin xác thực SQLite; không lưu hoặc ghi log
-  mật khẩu dạng rõ. Không cho phép đăng ký tài khoản công khai.
-- Giới hạn tần suất đăng nhập sai và dùng bảo vệ CSRF cho yêu cầu làm thay đổi
-  trạng thái.
+- Bắt buộc xác thực và phân quyền phía máy chủ trên mọi yêu cầu liệt kê, tải
+  lên, chọn, xóa template; tạo tác vụ; xem trạng thái, xóa hoặc tải kết quả.
+- Dùng Strapi làm nguồn danh tính duy nhất. Converter không lưu mật khẩu hoặc
+  tài khoản người dùng riêng; không cho phép client tự cấp vai trò admin.
+- Giới hạn tần suất đăng nhập sai tại dịch vụ xác thực và dùng bảo vệ CSRF
+  phù hợp với cơ chế phiên/token cho yêu cầu làm thay đổi trạng thái.
 - Dùng vùng lưu trữ tạm riêng cho từng tác vụ, mã tác vụ khó đoán và quy trình
   dọn dẹp vẫn chạy sau lỗi hoặc khởi động lại.
 - Giữ tệp template thư viện trong vùng lưu trữ máy chủ riêng tư và metadata
-  trong SQLite. Áp dụng giới hạn tổng 500 MB; không xóa template thư viện
-  trong lúc dọn dữ liệu tác vụ sau 24 giờ.
+  trong PostgreSQL schema do converter sở hữu. Áp dụng giới hạn tổng 500 MB;
+  không xóa template thư viện trong lúc dọn dữ liệu tác vụ sau 24 giờ.
 - Áp dụng các giới hạn sau trước khi xử lý workbook:
   - Mỗi template dùng lại phải là workbook `.xlsx` có đúng bốn worksheet.
   - Workbook phản hồi tối đa 25 MB.
@@ -183,7 +183,65 @@ tiến độ và kết quả.
 - Tác vụ thất bại không được hiển thị như thành công hoặc làm lộ đầu ra chưa
   hoàn chỉnh.
 
-## Tiêu chí nghiệm thu
+## Tiêu chí nghiệm thu hiện hành
+
+1. Người chưa đăng nhập hoặc không có quyền admin không thể liệt kê, tải lên,
+   chọn hoặc xóa template; tạo tác vụ; xem trạng thái; xóa hoặc tải kết quả.
+2. Strapi là nguồn danh tính duy nhất. Converter không lưu tài khoản hoặc
+   mật khẩu người dùng riêng trong production.
+3. API đăng ký không cho phép client tự chọn hoặc nâng vai trò admin. Quyền
+   converter được kiểm tra ở backend trên mọi request, không dựa vào route
+   guard của React.
+4. Bí mật service-to-service không xuất hiện trong bundle frontend, request
+   của trình duyệt, log hoặc image.
+5. Ứng dụng không yêu cầu template cấu hình sẵn khi khởi động. Admin có thể
+   tải template bốn worksheet hợp lệ lên một lần, chọn cho nhiều tác vụ và
+   xóa khỏi thư viện.
+6. Bản xem trước báo mã khóa, số lượng đầu vào và ảnh thiếu/không dùng
+   được/trùng mà không làm lộ dữ liệu học viên.
+7. Tác vụ hợp lệ tạo workbook đạt các tiêu chí áp dụng trong
+   [đặc tả workbook](./ENROLLMENT_EXCEL_SPEC.md), gồm ảnh **Place in Cell**
+   nguyên bản và đủ độ phân giải pixel nguồn.
+8. Chức năng tạo workbook chạy trong Linux container mà không cần Microsoft
+   Excel, Windows COM hoặc `pywin32`.
+9. Người dùng lưu được kết quả vào thư mục đã chọn ở trình duyệt hỗ trợ và
+   tải xuống được ở các trình duyệt được hỗ trợ.
+10. Tệp của các tác vụ được cách ly, không bị ghi log dưới dạng dữ liệu cá
+    nhân và bị xóa trong vòng 24 giờ hoặc sớm hơn theo yêu cầu. Template gốc
+    chỉ bị xóa khi admin chủ động yêu cầu.
+11. Giới hạn dung lượng upload và giải nén archive được thực thi. Đầu vào
+    không hợp lệ báo lỗi có hướng xử lý, không tạo hoặc lộ kết quả chưa hoàn
+    chỉnh.
+12. Mã khóa `2.18` trong tên workbook phản hồi thay placeholder `2.xx` và mã
+    khóa template ở tên file đầu ra, tên worksheet và văn bản có sẵn; số
+    không liên quan và giá trị phản hồi được giữ nguyên.
+13. Với mã khóa `1.53` và template `1.xx`, đầu ra dùng `1.53`. Thiếu cột
+    `GH` thì ô `GH` đích để trống và tác vụ vẫn hoàn tất; thiếu trường nguồn
+    bắt buộc khác phải báo lỗi.
+14. Template được lưu thành tệp riêng tư kèm metadata trong PostgreSQL schema
+    do converter sở hữu; dữ liệu tồn tại sau khi restart và template dùng lại
+    được. Giới hạn tổng 500 MB được áp dụng mà không làm thay đổi thư viện
+    hiện có khi upload vượt giới hạn.
+15. Chọn template tạo bản sao riêng của tác vụ. Xóa template thư viện không
+    ảnh hưởng tác vụ đã có bản sao.
+16. Template không hợp lệ không được thêm vào thư viện. Nếu xóa tệp thất
+    bại, metadata còn để admin thử lại.
+17. Workbook phản hồi, ảnh và kết quả không bị giữ quá thời hạn tác vụ và
+    không được lưu trong thư viện template.
+18. Metadata tác vụ và template được sao lưu/khôi phục cùng PostgreSQL; tệp
+    được lưu ngoài database trong volume riêng tư và còn nguyên sau khi thay
+    container.
+19. Route UI/API và các tiêu chí triển khai toàn hệ thống đạt yêu cầu trong
+    [đặc tả tích hợp hệ thống](./SYSTEM_INTEGRATION_SPEC.md).
+
+## Yêu cầu triển khai cũ (không còn áp dụng)
+
+Các tiêu chí và hướng dẫn triển khai còn lại trong mục này được giữ làm lịch
+sử yêu cầu của ứng dụng độc lập. Chúng không còn là tiêu chí nghiệm thu; khi
+mâu thuẫn với các mục hiện hành ở trên hoặc
+[đặc tả tích hợp hệ thống](./SYSTEM_INTEGRATION_SPEC.md), hãy áp dụng đặc tả
+tích hợp. Không triển khai launcher, tài khoản SQLite riêng hoặc Caddy riêng
+theo các yêu cầu cũ bên dưới.
 
 1. Người chưa đăng nhập không thể tải đầu vào, xem tác vụ hoặc lấy đầu ra.
    Admin đã khởi tạo đăng nhập được bằng mật khẩu cấu hình.
@@ -275,7 +333,7 @@ tiến độ và kết quả.
     liệu web và Caddy hiện có. Quy trình triển khai thông thường không xóa
     volume lâu dài.
 
-## Cấu hình triển khai
+## Cấu hình triển khai cũ (không còn áp dụng)
 
 - Cấu hình mật khẩu admin khởi tạo và secret ứng dụng bên ngoài mã nguồn.
   Không phát hành mật khẩu mặc định dùng chung.

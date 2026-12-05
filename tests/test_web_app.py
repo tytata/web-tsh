@@ -1,10 +1,12 @@
 import io
+import json
 import re
 import tempfile
 import unittest
 import uuid
 import zipfile
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from unittest.mock import patch
 
 from openpyxl import Workbook, load_workbook
@@ -242,6 +244,7 @@ class EnrollmentWebAppTests(unittest.TestCase):
             },
         )
         self.assertEqual(response.status_code, 429)
+
 
     def test_password_script_updates_hash_and_revokes_sessions(self):
         database = self.app.extensions["job_store"].path
@@ -633,6 +636,111 @@ class EnrollmentWebAppTests(unittest.TestCase):
         self.assertIn(b'name="template_id"', response.data)
         self.assertEqual(response.headers["X-Frame-Options"], "DENY")
         self.assertIn("no-store", response.headers["Cache-Control"])
+
+
+class StrapiAuthModeTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary_directory = tempfile.TemporaryDirectory()
+        self.app = create_app(
+            {
+                "TESTING": True,
+                "SECRET_KEY": "test-secret-key",
+                "STORAGE_ROOT": self.temporary_directory.name,
+                "AUTH_MODE": "strapi",
+                "STRAPI_AUTH_VERIFY_URL": "http://strapi:1337/api/auth/converter/verify",
+                "CONVERTER_SERVICE_TOKEN": "service-test-token",
+                "START_CLEANUP_THREAD": False,
+            }
+        )
+        self.client = self.app.test_client()
+
+    def tearDown(self):
+        self.app.extensions["job_executor"].shutdown(wait=True)
+        self.temporary_directory.cleanup()
+
+    def test_strapi_mode_does_not_create_local_accounts(self):
+        store = self.app.extensions["job_store"]
+        with store.connection() as connection:
+            user_table = connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'"
+            ).fetchone()
+        self.assertIsNone(user_table)
+
+    def test_strapi_production_requires_postgres(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(RuntimeError, "DATABASE_URL"):
+                create_app(
+                    {
+                        "SECRET_KEY": "test-secret-key",
+                        "STORAGE_ROOT": directory,
+                        "AUTH_MODE": "strapi",
+                        "STRAPI_AUTH_VERIFY_URL": "http://strapi:1337/api/auth/converter/verify",
+                        "CONVERTER_SERVICE_TOKEN": "service-test-token",
+                        "START_CLEANUP_THREAD": False,
+                    }
+                )
+
+    def test_strapi_admin_token_authorizes_converter_api_without_csrf(self):
+        authorization_result = {
+            "authorized": True,
+            "user": {"id": 42, "roleName": "admin"},
+        }
+        with patch(
+            "webapp.app.urlopen",
+            return_value=io.BytesIO(
+                json.dumps(authorization_result).encode()
+            ),
+        ) as verify:
+            response = self.client.get(
+                "/api/templates",
+                headers={"Authorization": "Bearer user-jwt"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        verification_request = verify.call_args.args[0]
+        self.assertEqual(
+            verification_request.get_header("Authorization"),
+            "Bearer user-jwt",
+        )
+        self.assertEqual(
+            verification_request.get_header("X-converter-service-token"),
+            "service-test-token",
+        )
+
+    def test_missing_user_token_is_rejected_without_calling_strapi(self):
+        with patch("webapp.app.urlopen") as verify:
+            response = self.client.get("/api/templates")
+
+        self.assertEqual(response.status_code, 401)
+        verify.assert_not_called()
+
+    def test_strapi_rejection_denies_api_access(self):
+        rejected = HTTPError(
+            "http://strapi:1337/api/auth/converter/verify",
+            403,
+            "Forbidden",
+            {},
+            None,
+        )
+        with patch("webapp.app.urlopen", side_effect=rejected):
+            response = self.client.get(
+                "/api/templates",
+                headers={"Authorization": "Bearer user-jwt"},
+            )
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_strapi_unavailable_returns_service_error(self):
+        with patch(
+            "webapp.app.urlopen",
+            side_effect=URLError("connection refused"),
+        ):
+            response = self.client.get(
+                "/api/templates",
+                headers={"Authorization": "Bearer user-jwt"},
+            )
+
+        self.assertEqual(response.status_code, 503)
 
 
 if __name__ == "__main__":

@@ -20,10 +20,15 @@ from contextlib import contextmanager
 from functools import wraps
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterator
+from urllib.error import HTTPError, URLError
+from urllib.request import Request as URLRequest, urlopen
 
+import psycopg
+from psycopg.rows import dict_row
 from flask import (
     Flask,
     abort,
+    g,
     jsonify,
     redirect,
     render_template,
@@ -67,16 +72,56 @@ MAX_PASSWORD_LENGTH = 1024
 MAX_LOGIN_ATTEMPTS = 5
 LOGIN_WINDOW_SECONDS = 300
 LOGIN_LOCKOUT_SECONDS = 300
+DATABASE_ERRORS = (sqlite3.Error, psycopg.Error)
 
 
 class InputError(ValueError):
     pass
 
 
+class PostgresConnection:
+    def __init__(self, connection: psycopg.Connection):
+        self.connection = connection
+
+    def __enter__(self):
+        self.connection.__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        return self.connection.__exit__(exc_type, exc_value, traceback)
+
+    def execute(self, query: str, parameters=()):
+        return self.connection.execute(query.replace("?", "%s"), parameters)
+
+    def close(self):
+        self.connection.close()
+
+
 class JobStore:
-    def __init__(self, path: Path, initial_admin_password: str | None):
-        self.path = path
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+    def __init__(
+        self,
+        path: Path | str,
+        initial_admin_password: str | None,
+        *,
+        initialize_local_auth: bool = True,
+    ):
+        self.database_url = (
+            str(path)
+            if isinstance(path, str)
+            and path.startswith(("postgres://", "postgresql://"))
+            else None
+        )
+        self.path = None if self.database_url else Path(path)
+        if self.database_url and initialize_local_auth:
+            raise RuntimeError(
+                "Local accounts cannot be initialized in PostgreSQL mode."
+            )
+        if self.path is not None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+        else:
+            with psycopg.connect(self.database_url) as connection:
+                connection.execute("CREATE SCHEMA IF NOT EXISTS converter")
+
         with self.connection() as connection:
             connection.execute(
                 """
@@ -90,41 +135,42 @@ class JobStore:
                     warnings TEXT NOT NULL,
                     output_name TEXT,
                     error_message TEXT,
-                    created_at REAL NOT NULL,
-                    updated_at REAL NOT NULL,
-                    expires_at REAL NOT NULL,
+                    created_at DOUBLE PRECISION NOT NULL,
+                    updated_at DOUBLE PRECISION NOT NULL,
+                    expires_at DOUBLE PRECISION NOT NULL,
                     deleted INTEGER NOT NULL DEFAULT 0
                 )
                 """
             )
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS users (
-                    username TEXT PRIMARY KEY COLLATE NOCASE,
-                    password_hash TEXT NOT NULL,
-                    created_at REAL NOT NULL,
-                    updated_at REAL NOT NULL,
-                    session_version INTEGER NOT NULL DEFAULT 0
+            if initialize_local_auth:
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS users (
+                        username TEXT PRIMARY KEY COLLATE NOCASE,
+                        password_hash TEXT NOT NULL,
+                        created_at DOUBLE PRECISION NOT NULL,
+                        updated_at DOUBLE PRECISION NOT NULL,
+                        session_version INTEGER NOT NULL DEFAULT 0
+                    )
+                    """
                 )
-                """
-            )
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS login_attempts (
-                    throttle_key TEXT PRIMARY KEY,
-                    failed_attempts INTEGER NOT NULL,
-                    window_started_at REAL NOT NULL,
-                    locked_until REAL
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS login_attempts (
+                        throttle_key TEXT PRIMARY KEY,
+                        failed_attempts INTEGER NOT NULL,
+                        window_started_at DOUBLE PRECISION NOT NULL,
+                        locked_until DOUBLE PRECISION
+                    )
+                    """
                 )
-                """
-            )
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS templates (
                     id TEXT PRIMARY KEY,
                     filename TEXT NOT NULL,
                     size INTEGER NOT NULL,
-                    created_at REAL NOT NULL
+                    created_at DOUBLE PRECISION NOT NULL
                 )
                 """
             )
@@ -132,47 +178,71 @@ class JobStore:
                 "CREATE INDEX IF NOT EXISTS jobs_owner_created "
                 "ON jobs(owner_id, created_at DESC)"
             )
-            admin_exists = connection.execute(
-                "SELECT 1 FROM users WHERE username = ?",
-                (ADMIN_USERNAME,),
-            ).fetchone()
-            if admin_exists is None:
-                if not initial_admin_password:
-                    raise RuntimeError(
-                        "Set ADMIN_INITIAL_PASSWORD to initialize the admin account."
-                    )
-                if len(initial_admin_password) < MIN_PASSWORD_LENGTH:
-                    raise RuntimeError(
-                        f"ADMIN_INITIAL_PASSWORD must contain at least "
-                        f"{MIN_PASSWORD_LENGTH} characters."
-                    )
-                if len(initial_admin_password) > MAX_PASSWORD_LENGTH:
-                    raise RuntimeError(
-                        f"ADMIN_INITIAL_PASSWORD must contain no more than "
-                        f"{MAX_PASSWORD_LENGTH} characters."
-                    )
-                now = time.time()
-                connection.execute(
-                    """
-                    INSERT OR IGNORE INTO users (
-                        username, password_hash, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?)
-                    """,
-                    (
-                        ADMIN_USERNAME,
-                        generate_password_hash(initial_admin_password),
-                        now,
-                        now,
-                    ),
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS schema_migrations (
+                    version INTEGER PRIMARY KEY,
+                    applied_at DOUBLE PRECISION NOT NULL
                 )
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO schema_migrations (version, applied_at)
+                VALUES (?, ?)
+                ON CONFLICT(version) DO NOTHING
+                """,
+                (1, time.time()),
+            )
+            if initialize_local_auth:
+                admin_exists = connection.execute(
+                    "SELECT 1 FROM users WHERE username = ?",
+                    (ADMIN_USERNAME,),
+                ).fetchone()
+                if admin_exists is None:
+                    if not initial_admin_password:
+                        raise RuntimeError(
+                            "Set ADMIN_INITIAL_PASSWORD to initialize the admin account."
+                        )
+                    if len(initial_admin_password) < MIN_PASSWORD_LENGTH:
+                        raise RuntimeError(
+                            f"ADMIN_INITIAL_PASSWORD must contain at least "
+                            f"{MIN_PASSWORD_LENGTH} characters."
+                        )
+                    if len(initial_admin_password) > MAX_PASSWORD_LENGTH:
+                        raise RuntimeError(
+                            f"ADMIN_INITIAL_PASSWORD must contain no more than "
+                            f"{MAX_PASSWORD_LENGTH} characters."
+                        )
+                    now = time.time()
+                    connection.execute(
+                        """
+                        INSERT OR IGNORE INTO users (
+                            username, password_hash, created_at, updated_at
+                        ) VALUES (?, ?, ?, ?)
+                        """,
+                        (
+                            ADMIN_USERNAME,
+                            generate_password_hash(initial_admin_password),
+                            now,
+                            now,
+                        ),
+                    )
 
-    def connect(self) -> sqlite3.Connection:
+    def connect(self):
+        if self.database_url:
+            connection = psycopg.connect(
+                self.database_url,
+                row_factory=dict_row,
+            )
+            connection.execute("SET search_path TO converter, public")
+            return PostgresConnection(connection)
         connection = sqlite3.connect(self.path, timeout=30)
         connection.row_factory = sqlite3.Row
         return connection
 
     @contextmanager
-    def connection(self) -> Iterator[sqlite3.Connection]:
+    def connection(self) -> Iterator[Any]:
         connection = self.connect()
         try:
             with connection:
@@ -181,7 +251,7 @@ class JobStore:
             connection.close()
 
     @staticmethod
-    def _to_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:
+    def _to_dict(row: Any | None) -> dict[str, Any] | None:
         if row is None:
             return None
         result = dict(row)
@@ -355,7 +425,7 @@ class JobStore:
         with self.connection() as connection:
             connection.execute("DELETE FROM templates WHERE id = ?", (template_id,))
 
-    def get_user(self, username: str) -> sqlite3.Row | None:
+    def get_user(self, username: str) -> Any | None:
         with self.connection() as connection:
             return connection.execute(
                 """
@@ -704,6 +774,13 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     app = Flask(__name__, template_folder="templates", static_folder="static")
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("APP_SECRET_KEY"),
+        AUTH_MODE=os.environ.get(
+            "AUTH_MODE",
+            "strapi" if os.environ.get("NODE_ENV") == "production" else "local",
+        ),
+        STRAPI_AUTH_VERIFY_URL=os.environ.get("STRAPI_AUTH_VERIFY_URL"),
+        CONVERTER_SERVICE_TOKEN=os.environ.get("CONVERTER_SERVICE_TOKEN"),
+        DATABASE_URL=os.environ.get("DATABASE_URL"),
         ADMIN_INITIAL_PASSWORD=os.environ.get("ADMIN_INITIAL_PASSWORD"),
         STORAGE_ROOT=os.environ.get(
             "STORAGE_ROOT", str(project_root / "local-data")
@@ -724,6 +801,22 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         app.config.update(test_config)
     if not app.config.get("SECRET_KEY"):
         raise RuntimeError("APP_SECRET_KEY must be configured.")
+    if app.config["AUTH_MODE"] not in {"local", "strapi"}:
+        raise RuntimeError("AUTH_MODE must be 'local' or 'strapi'.")
+    if app.config["AUTH_MODE"] == "strapi" and (
+        not app.config.get("STRAPI_AUTH_VERIFY_URL")
+        or not app.config.get("CONVERTER_SERVICE_TOKEN")
+    ):
+        raise RuntimeError(
+            "STRAPI_AUTH_VERIFY_URL and CONVERTER_SERVICE_TOKEN are required "
+            "when AUTH_MODE is 'strapi'."
+        )
+    if (
+        app.config["AUTH_MODE"] == "strapi"
+        and not app.config.get("DATABASE_URL")
+        and not app.config.get("TESTING")
+    ):
+        raise RuntimeError("DATABASE_URL is required in Strapi authentication mode.")
 
     storage_root = Path(app.config["STORAGE_ROOT"]).resolve()
     storage_root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -732,8 +825,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     templates_root = storage_root / "templates"
     templates_root.mkdir(parents=True, exist_ok=True, mode=0o700)
     store = JobStore(
-        storage_root / "jobs.sqlite3",
+        app.config.get("DATABASE_URL") or storage_root / "jobs.sqlite3",
         app.config.get("ADMIN_INITIAL_PASSWORD"),
+        initialize_local_auth=app.config["AUTH_MODE"] == "local",
     )
 
     if app.config["TRUST_PROXY"]:
@@ -764,6 +858,69 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     app.jinja_env.globals["csrf_token"] = csrf_token
 
     def current_user() -> dict[str, str] | None:
+        if app.config["AUTH_MODE"] == "strapi":
+            if hasattr(g, "converter_user"):
+                return g.converter_user
+
+            g.converter_user = None
+            authorization = request.headers.get("Authorization", "")
+            if not authorization.startswith("Bearer "):
+                return None
+
+            verify_request = URLRequest(
+                app.config["STRAPI_AUTH_VERIFY_URL"],
+                data=b"{}",
+                headers={
+                    "Authorization": authorization,
+                    "Content-Type": "application/json",
+                    "X-Converter-Service-Token": app.config[
+                        "CONVERTER_SERVICE_TOKEN"
+                    ],
+                },
+                method="POST",
+            )
+            try:
+                with urlopen(verify_request, timeout=5) as response:
+                    result = json.loads(response.read())
+            except HTTPError as error:
+                if error.code in {401, 403}:
+                    return None
+                app.logger.error(
+                    "Strapi authorization returned HTTP %s.", error.code
+                )
+                g.converter_auth_error = True
+                return None
+            except (
+                URLError,
+                TimeoutError,
+                UnicodeDecodeError,
+                json.JSONDecodeError,
+            ) as error:
+                app.logger.error("Could not verify access with Strapi: %s", error)
+                g.converter_auth_error = True
+                return None
+
+            authorized = (
+                isinstance(result, dict) and result.get("authorized") is True
+            )
+            user = result.get("user") if isinstance(result, dict) else None
+            if (
+                authorized
+                and isinstance(user, dict)
+                and user.get("roleName") == "admin"
+            ):
+                user_id = user.get("id")
+                if user_id is not None:
+                    g.converter_user = {
+                        "id": str(user_id),
+                        "display": str(user_id),
+                    }
+                    return g.converter_user
+
+            app.logger.error("Strapi returned an invalid authorization response.")
+            g.converter_auth_error = True
+            return None
+
         user_id = session.get("user_id")
         if not isinstance(user_id, str) or not user_id:
             return None
@@ -784,6 +941,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         def wrapped(*args, **kwargs):
             if current_user() is None:
                 if request.path.startswith("/api/"):
+                    if getattr(g, "converter_auth_error", False):
+                        return jsonify(error="Authorization service unavailable."), 503
                     return jsonify(error="Authentication required."), 401
                 return redirect(url_for("index"))
             return view(*args, **kwargs)
@@ -832,7 +991,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         while not stop_event.wait(float(app.config["CLEANUP_INTERVAL_SECONDS"])):
             try:
                 cleanup_expired_jobs()
-            except (OSError, sqlite3.Error, InputError):
+            except (OSError, *DATABASE_ERRORS, InputError):
                 app.logger.warning("Job cleanup encountered an error.")
 
     app.extensions["cleanup_stop"] = threading.Event()
@@ -937,6 +1096,12 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     def check_csrf() -> Any:
         if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
             return None
+        if (
+            app.config["AUTH_MODE"] == "strapi"
+            and request.path.startswith("/api/")
+            and request.headers.get("Authorization", "").startswith("Bearer ")
+        ):
+            return None
         if request.path.startswith("/api/") and current_user() is None:
             return None
         token = request.headers.get("X-CSRF-Token") or request.form.get(
@@ -980,6 +1145,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
+        if app.config["AUTH_MODE"] == "strapi":
+            abort(404)
         if current_user() is not None:
             return redirect(url_for("index"))
         if request.method == "POST":
@@ -1048,6 +1215,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     @app.post("/logout")
     @login_required
     def logout():
+        if app.config["AUTH_MODE"] == "strapi":
+            abort(404)
         session.clear()
         return redirect(url_for("index"))
 
@@ -1101,7 +1270,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                     store.add_template(
                         template_id, safe_filename, size, time.time()
                     )
-                except sqlite3.Error:
+                except DATABASE_ERRORS:
                     stored_path.unlink(missing_ok=True)
                     raise
             template = store.get_template(template_id)
@@ -1116,7 +1285,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             return jsonify(template=template), 201
         except InputError as error:
             return jsonify(error=str(error)), 400
-        except (OSError, sqlite3.Error):
+        except (OSError, *DATABASE_ERRORS):
             app.logger.warning("Template upload could not be stored.")
             return (
                 jsonify(error="Không thể lưu template. Hãy thử lại."),
@@ -1148,7 +1317,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                     jsonify(error="Không thể xóa template. Hãy thử lại."),
                     500,
                 )
-            except sqlite3.Error:
+            except DATABASE_ERRORS:
                 app.logger.warning(
                     "Template metadata deletion failed for %s.",
                     template_id,

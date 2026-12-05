@@ -5,6 +5,38 @@ phản hồi và ảnh học viên. Ứng dụng giữ định dạng template v
 Excel **Place in Cell**. Bộ tạo workbook cũng có thể chạy độc lập bằng dòng
 lệnh.
 
+## Trạng thái tích hợp hệ thống
+
+Đây là một phần của kế hoạch tích hợp cùng giao diện `meditation-spa` và CMS,
+định danh `tsh-strapi`. Đặc tả kiến trúc được duyệt nằm tại
+[SYSTEM_INTEGRATION_SPEC.md](./SYSTEM_INTEGRATION_SPEC.md).
+
+Đã có trong mã nguồn: trang quản trị chuyển workbook ở giao diện React; xác
+minh danh tính và vai trò admin qua Strapi; hỗ trợ metadata PostgreSQL cho
+converter. Chưa có cấu hình Compose/Caddy hợp nhất, nhập ba kho thành
+kho mã hợp nhất, quy trình di trú dữ liệu hoàn chỉnh hoặc triển khai thực tế tích
+hợp. Không xem các phần này là đã sẵn sàng chỉ vì từng service build riêng
+thành công.
+
+Mục **Chạy bằng Docker** ở dưới là quy trình triển khai độc lập cũ. Không chạy
+các launcher cũ trên máy chủ/tên miền vận hành thực tế của hệ thống tích hợp: launcher
+Linux cũ có thể thay upstream site mặc định trong Caddy. Chưa triển khai,
+chuyển DNS hoặc sửa Caddy đang phục vụ thực tế trong quá trình phát triển này.
+
+### Cấu hình xác thực tích hợp
+
+`.env.integration.example` chỉ là mẫu tham khảo cho môi trường có thể phân
+giải được các hostname service `strapi` và `postgres`; chưa phải cấu hình
+Compose hoàn chỉnh để khởi chạy toàn hệ thống. Chế độ tích hợp cần
+`AUTH_MODE=strapi`, URL endpoint xác minh của Strapi,
+`CONVERTER_SERVICE_TOKEN`, `DATABASE_URL` PostgreSQL và `STORAGE_ROOT` bền
+vững. Converter không tạo tài khoản cục bộ trong chế độ này; kiểm tra admin
+ở giao diện không thay thế cho kiểm tra quyền phía server.
+
+Tệp workbook, ảnh và template phải nằm trong vùng lưu trữ riêng tư, tồn tại
+qua lần thay container. Script di trú metadata chưa thay thế cho việc sao lưu,
+di chuyển và xác minh dữ liệu thực tế.
+
 ## Cấu trúc dự án
 
 ```text
@@ -21,9 +53,9 @@ lệnh.
 |-- tests/                           # Kiểm thử workbook, web và launcher Linux
 |-- input/                           # Dữ liệu ảnh mẫu; không cần cho Docker image
 |-- input-template/                  # Workbook mẫu; không cần cho Docker image
-|-- deploy.bat                       # Điểm vào deploy Windows
-|-- deploy.ps1                       # Cài đặt và deploy Windows
-|-- deploy-linux.sh                  # Deploy cạnh Caddy hiện có trên Linux
+|-- deploy.bat                       # Điểm vào triển khai Windows
+|-- deploy.ps1                       # Cài đặt và triển khai Windows
+|-- deploy-linux.sh                  # Triển khai cạnh Caddy hiện có trên Linux
 |-- docker-compose.yml               # App và Caddy trên cùng máy chủ
 |-- docker-compose.linux.yml         # Chỉ service web, dùng network Caddy có sẵn
 |-- Dockerfile
@@ -37,7 +69,7 @@ Không xóa `local-data` nếu cần giữ cơ sở dữ liệu, template thư v
 đã tải lên. Các file `.env*` chứa cấu hình riêng tư; không chia sẻ hoặc đưa lên
 Git.
 
-## Chạy ứng dụng web trên Windows (localhost)
+## Chạy ứng dụng độc lập trên Windows (localhost)
 
 ### 1. Chuẩn bị file cấu hình
 
@@ -49,7 +81,7 @@ Copy-Item .\.env.local.example .\.env.local
 
 Mở `.env.local`, thay `APP_SECRET_KEY` bằng một chuỗi ngẫu nhiên đủ mạnh và
 thay `ADMIN_INITIAL_PASSWORD` bằng mật khẩu riêng có ít nhất 12 ký tự. Có thể
-tạo secret bằng lệnh:
+tạo khóa bí mật bằng lệnh:
 
 ```powershell
 python -c "import secrets; print(secrets.token_urlsafe(48))"
@@ -89,10 +121,10 @@ template. Mỗi template chỉ cần tải lên một lần; các template đã 
 trong danh sách để chọn khi tạo tác vụ, hoặc xóa khi không còn dùng. Thư viện
 lưu tối đa 500 MB trong `local-data\templates` và giữ template cho đến khi admin
 xóa. Khi tạo tác vụ, chọn template đã lưu, workbook phản hồi và thư mục ảnh
-(hoặc tệp ZIP ảnh). Response, ảnh và kết quả vẫn được lưu riêng theo tác vụ và
+(hoặc tệp ZIP ảnh). Workbook phản hồi, ảnh và kết quả vẫn được lưu riêng theo tác vụ và
 tự xóa trong vòng 24 giờ. Mã khóa được lấy từ tên workbook phản hồi: nếu tên
-template có placeholder dạng `N.xx` (ví dụ `1.xx` hoặc `2.xx`), tên output sẽ
-thay bằng mã khóa đó (ví dụ `1.xx` thành `1.53`). Nếu response không có cột
+template có placeholder dạng `N.xx` (ví dụ `1.xx` hoặc `2.xx`), tên đầu ra sẽ
+thay bằng mã khóa đó (ví dụ `1.xx` thành `1.53`). Nếu workbook phản hồi không có cột
 `GH`, các ô `GH` trong kết quả sẽ để trống.
 
 Server chỉ lắng nghe trên máy của bạn (`127.0.0.1`). Không mở cổng hoặc chia
@@ -128,22 +160,27 @@ Nếu không truyền `--template`, chương trình mở hộp thoại để ch�
 dự án; nếu dữ liệu của bạn nằm ở vị trí khác, truyền thêm `--responses` và
 `--images`. File kết quả có ngày chạy trong tên và được lưu cạnh template đã
 chọn. Placeholder dạng `N.xx` như `1.xx` và `2.xx` được thay bằng mã khóa
-lấy từ tên file phản hồi. Nếu response không có cột `GH`, các ô `GH` trong kết
+lấy từ tên file phản hồi. Nếu workbook phản hồi không có cột `GH`, các ô `GH` trong kết
 quả sẽ để trống. Khi chạy tự động, truyền `--template` để không mở hộp thoại.
 
-## Chạy bằng Docker
+## Chạy bằng Docker (quy trình độc lập cũ)
+
+> **Lưu ý:** các hướng dẫn triển khai bên dưới thuộc ứng dụng độc lập đời
+> trước, không đại diện cho kiến trúc xác thực Strapi/PostgreSQL đã duyệt.
+> Không dùng chúng để triển khai hệ thống tích hợp hoặc thay đổi Caddy đang
+> phục vụ website thực tế.
 
 Chế độ này triển khai app và SQLite bằng Docker, dùng Caddy để phục vụ HTTPS
-cho domain công khai. Máy phải có DNS trỏ domain về máy chủ và cho phép kết nối
+cho tên miền công khai. Máy phải có DNS trỏ tên miền về máy chủ và cho phép kết nối
 đến các cổng TCP 80/443.
 
-### Deploy nhanh trên Windows
+### Triển khai nhanh trên Windows
 
 1. Nhấn đúp `deploy.bat` tại thư mục dự án. Nếu Docker Desktop chưa có, script
    hỏi xác nhận trước khi cài qua `winget`. Cài đặt có thể yêu cầu quyền
    quản trị, WSL 2 hoặc khởi động lại Windows; nếu vậy hãy hoàn tất bước đó rồi
    chạy lại `deploy.bat`.
-2. Lần đầu, nhập domain công khai. Script tạo `.env` với secret ngẫu nhiên.
+2. Lần đầu, nhập tên miền công khai. Script tạo `.env` với khóa bí mật ngẫu nhiên.
    Không ghi đè `.env` đã tồn tại; nếu file đó còn giá trị mẫu, hãy sửa theo
    hướng dẫn bên dưới rồi chạy lại.
 3. Có thể nhập mật khẩu admin khởi tạo bằng prompt ẩn. Mật khẩu chỉ được gửi
@@ -161,7 +198,7 @@ cho domain công khai. Máy phải có DNS trỏ domain về máy chủ và cho 
 `Enrollment Workbook Docker`. Docker Desktop, Internet và máy chủ vẫn cần hoạt
 động để website công khai truy cập được.
 
-### Deploy web trên Linux cạnh Caddy đang chạy
+### Triển khai web trên Linux cạnh Caddy đang chạy
 
 Chế độ này dùng Docker Engine và Caddy hiện có trên Linux; không chạy Caddy
 thứ hai và không cài thêm package hệ thống. Caddy hiện có phải đang chạy bằng
@@ -176,7 +213,7 @@ chmod +x ./deploy-linux.sh
 ```
 
 Launcher lưu đường dẫn Compose Caddy vào `.env.linux`. Sau lần chạy đầu,
-các lần deploy lại sau khi cập nhật code chỉ cần:
+các lần triển khai lại sau khi cập nhật mã nguồn chỉ cần:
 
 ```bash
 ./deploy-linux.sh
@@ -197,15 +234,15 @@ khởi tạo, launcher tạo lại container để xóa mật khẩu bootstrap k
 đang chạy.
 
 Web chạy nội bộ trên `web:8000` trong Docker network; cổng này không được mở ra
-host. Launcher chờ web khỏe rồi sao lưu Caddyfile, đổi upstream của trang chính
+mạng ngoài. Launcher chờ web khỏe rồi sao lưu Caddyfile, đổi upstream của trang chính
 từ `web:3000` sang `web:8000`, kiểm tra cấu hình và reload Caddy. Nếu kiểm tra
 hoặc reload thất bại, launcher phục hồi cấu hình cũ. Bản sao lưu được giữ lại
-và đường dẫn được in ra sau khi deploy.
+và đường dẫn được in ra sau khi triển khai.
 
-Sau khi deploy, truy cập web mới tại `https://hoctruongsinhhoc.ddns.net/`
+Sau khi triển khai, truy cập web mới tại `https://hoctruongsinhhoc.ddns.net/`
 không cần ghi port. URL service cũ
-`https://hoctruongsinhhoc.ddns.net:8000/` và các route API hiện có được giữ
-nguyên. Launcher không thay đổi cấu hình port forwarding của host/router.
+`https://hoctruongsinhhoc.ddns.net:8000/` và các tuyến API hiện có được giữ
+nguyên. Launcher không thay đổi cấu hình chuyển tiếp cổng của máy chủ/bộ định tuyến.
 
 Kiểm tra service và log:
 
@@ -216,7 +253,7 @@ docker compose --project-name enrollment-web-linux \
   --env-file ./.env.linux -f ./docker-compose.linux.yml logs -f web
 ```
 
-### Cấu hình hoặc deploy thủ công
+### Cấu hình hoặc triển khai thủ công
 
 Nếu không dùng launcher, cần có Docker Engine với Compose v2. Tạo `.env` từ
 file mẫu, chỉnh `DOMAIN`, `APP_SECRET_KEY` và mật khẩu admin khởi tạo:
@@ -285,7 +322,7 @@ docker compose down
 node --check .\webapp\static\app.js
 ```
 
-Linux deployment launcher test:
+Kiểm thử launcher triển khai Linux:
 
 ```bash
 bash -n ./deploy-linux.sh
