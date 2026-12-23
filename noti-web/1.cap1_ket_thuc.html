@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thông báo Thiền Đường Nhất Tâm</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+
+    .container {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+    }
+
+    h1 {
+      color: #006600;
+      text-align: center;
+    }
+
+    .preview {
+      white-space: pre-wrap;
+      background: #fafafa;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 15px;
+      line-height: 1.5;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-bottom: 15px;
+      background: #0084ff;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #006fd6;
+    }
+
+    #status {
+      text-align: center;
+      color: green;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>🧘‍♀️ Thông báo Thiền Đường Nhất Tâm</h1>
+
+  <button onclick="copyToZalo()">
+    📋 Copy 1 tin nhắn qua Zalo
+  </button>
+
+  <div id="status"></div>
+
+  <div class="preview" id="output"></div>
+
+</div>
+
+<script>
+
+const content = `🧘‍♀️ THÔNG TIN THIỀN ĐƯỜNG NHẤT TÂM
+
+1️⃣ Video hướng dẫn Massage sau thiền
+
+Do Bác sĩ Nguyệt Hoàng – Giảng huấn Bậc 3 môn Thiền Dưỡng Sinh Trường Sinh Học hướng dẫn:
+👉 https://youtu.be/jFUGxpnvhJY
+
+2️⃣ Hòa Trường hằng ngày để nâng cao sức khỏe
+
+💫 Khuyến khích các học viên, huynh đệ duy trì Hòa Trường hằng ngày và tập trung nhiều hơn vào Luân xa 5 và Luân xa 4.
+
+🌅 03:00 – 05:00 (Giờ Phế Vượng): Hỗ trợ và cải thiện hệ hô hấp.
+
+☀️ 11:00 – 13:00 (Giờ Tâm Vượng): Hỗ trợ hệ tuần hoàn và sức khỏe tim mạch.
+
+🌙 19:30 trở đi: Thư giãn và phục hồi cơ thể sau một ngày học tập, làm việc.
+
+3️⃣ Cộng đồng Hòa Trường – Thiền Đường Nhất Tâm
+
+• Cộng đồng 1: https://zalo.me/g/etsgvu899
+• Cộng đồng 2: https://zalo.me/g/ctxicq468
+
+💫 Tham gia Hòa Trường hằng ngày để duy trì năng lượng, kết nối và luôn sẵn sàng cho các lớp học mới mỗi tháng, cũng như các cấp học cao hơn.
+
+📢 Cộng đồng thông báo lớp Sơ cấp (Cấp 1):
+https://zalo.me/g/nojedd066
+
+4️⃣ Cộng đồng dành riêng cho học viên đã hoàn thành khóa Sơ cấp:
+https://zalo.me/g/sduzxi253
+
+5️⃣ Điều kiện và đăng ký học Cấp 2
+
+1. Duy trì tập Thiền đều đặn hằng ngày.
+2. Mỗi lần ngồi Thiền từ 40 phút trở lên.
+3. Sức khỏe hoặc bệnh lý đã cải thiện từ 50% trở lên.
+4. Có Tâm nguyện chữa bệnh cho những người xung quanh.
+5. Đã tham gia ít nhất một nhóm Hòa Trường – Thiền Đường Nhất Tâm và duy trì Hòa Trường ít nhất 01 buổi/tuần.
+
+📌 Khi đáp ứng đủ điều kiện, học viên đăng ký trực tiếp với Giảng huấn trong nhóm Hòa Trường để được xác nhận và sắp xếp tham gia lớp Cấp 2.
+
+🌿 Kính chúc các bác, cô chú và anh chị luôn tinh tấn luyện tập, ngày càng nâng cao sức khỏe, giúp ích cho bản thân, gia đình và xã hội.`;
+
+
+// Hiển thị nội dung
+document.getElementById("output").innerText = content;
+
+
+// Copy toàn bộ thành 1 tin nhắn
+async function copyToZalo() {
+
+  try {
+
+    await navigator.clipboard.writeText(content);
+
+    document.getElementById("status").innerText =
+      "✅ Đã copy toàn bộ thành 1 tin nhắn. Mở Zalo và Ctrl + V.";
+
+  } catch (error) {
+
+    const textarea = document.createElement("textarea");
+
+    textarea.value = content;
+    document.body.appendChild(textarea);
+
+    textarea.select();
+    document.execCommand("copy");
+
+    document.body.removeChild(textarea);
+
+    document.getElementById("status").innerText =
+      "✅ Đã copy toàn bộ thành 1 tin nhắn. Mở Zalo và Ctrl + V.";
+  }
+}
+
+</script>
+
+</body>
+</html>

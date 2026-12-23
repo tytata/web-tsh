@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hoà Trường - Thiền Đường Nhất Tâm</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #f3f7f4;
+      color: #1f2933;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 24px;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 3px 14px rgba(0, 0, 0, 0.08);
+    }
+
+    h1 {
+      margin-top: 0;
+      color: #176b3a;
+      text-align: center;
+      font-size: 24px;
+    }
+
+    .preview {
+      margin: 20px 0;
+      padding: 18px;
+      background: #fafcfb;
+      border: 1px solid #d5e3d9;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      line-height: 1.65;
+      overflow-wrap: anywhere;
+    }
+
+    button {
+      width: 100%;
+      padding: 13px 16px;
+      border: 0;
+      border-radius: 7px;
+      background: #16803c;
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #126b32;
+    }
+
+    #status {
+      min-height: 24px;
+      margin-top: 12px;
+      color: #176b3a;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 10px;
+      }
+
+      .container {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>🧘‍♀️ Hoà Trường - Thiền Đường Nhất Tâm</h1>
+
+    <button type="button" id="copyButton">📋 Copy toàn bộ nội dung</button>
+    <div id="status" role="status" aria-live="polite"></div>
+    <div class="preview" id="output"></div>
+  </main>
+
+  <script>
+    const content = `🧘‍♀️ HOÀ TRƯỜNG - THIỀN ĐƯỜNG NHẤT TÂM
+
+⏰ Thời gian: 100 phút, từ 19:30 đến 21:10
+
+👥 THAM GIA:
+
+Cách 1:
+B1: Nhấn link:
+https://zoom.us/j/81528895329?pwd=hVjaS3USwVMqwAdPNlehhNW4o26SPJ.1
+
+B2: Điền tên hiển thị: tsh.cấp học.họ tên
+Ví dụ: Nguyễn Văn A đã học lớp cấp 1 (sơ cấp)
+Thông tin sẽ là: tsh1.NguyenVanA
+
+Cách 2:
+Dựa vào:
+Meeting ID: 815 2889 5329
+Passcode: 123456789
+
+B1: Mở ứng dụng ZOOM > chọn Tham gia
+B2: Nhập thông tin như Meeting ID, tên hiển thị
+B3: Nhấn Tham gia > nhập mật khẩu là Passcode`;
+
+    document.getElementById("output").textContent = content;
+
+    async function copyToClipboard() {
+      const status = document.getElementById("status");
+
+      try {
+        await navigator.clipboard.writeText(content);
+        status.textContent = "✅ Đã copy toàn bộ nội dung. Mở Zalo và nhấn Ctrl + V.";
+      } catch (error) {
+        const textarea = document.createElement("textarea");
+        textarea.value = content;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+
+        const copied = document.execCommand("copy");
+        document.body.removeChild(textarea);
+        status.textContent = copied
+          ? "✅ Đã copy toàn bộ nội dung. Mở Zalo và nhấn Ctrl + V."
+          : "❌ Không thể copy nội dung. Vui lòng bôi đen và copy thủ công.";
+      }
+    }
+
+    document.getElementById("copyButton").addEventListener("click", copyToClipboard);
+  </script>
+</body>
+</html>

@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thông báo lớp sơ cấp - Tổng hợp</title>
+  <style>
+    :root {
+      --primary: #176b3a;
+      --primary-dark: #0e4d29;
+      --background: #f3f7f4;
+      --card: #fff;
+      --border: #cddbd1;
+      --muted: #5b6b61;
+      --danger: #a4261a;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      color: #23332a;
+      background: var(--background);
+      font-family: Arial, sans-serif;
+      line-height: 1.55;
+    }
+
+    .container { max-width: 1000px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; color: var(--primary-dark); font-size: 26px; }
+    h2 { margin-top: 0; color: var(--primary-dark); font-size: 20px; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); }
+
+    .card, .output-card {
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card);
+      box-shadow: 0 2px 8px rgba(34, 64, 45, .06);
+    }
+
+    .shared-data, .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+
+    input, select {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 10px;
+      border: 1px solid #afc1b4;
+      border-radius: 6px;
+      font: inherit;
+    }
+
+    input:focus, select:focus {
+      outline: 2px solid rgba(23, 107, 58, .2);
+      border-color: var(--primary);
+    }
+
+    .hint { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 18px 0 14px;
+      padding: 6px;
+      border-radius: 8px;
+      background: #dcebe1;
+    }
+
+    button {
+      padding: 9px 14px;
+      border: 0;
+      border-radius: 6px;
+      color: #fff;
+      background: var(--primary);
+      font: inherit;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover { background: var(--primary-dark); }
+    button.secondary { color: #26382c; background: #e4ece6; }
+    button.secondary:hover { background: #d2e0d6; }
+    button.danger { background: #a4261a; }
+    .tab-button {
+      flex: 1 1 210px;
+      color: #294536;
+      background: transparent;
+    }
+
+    .tab-button.active {
+      color: #fff;
+      background: var(--primary);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
+    .output-card { margin-top: 16px; }
+    .output {
+      min-height: 180px;
+      margin-top: 12px;
+      padding: 14px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #f8fbf9;
+    }
+
+    .error { color: var(--danger); }
+    @media (max-width: 600px) {
+      body { padding: 12px; }
+      h1 { font-size: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>🧘 Thông báo lớp Trường Sinh Học sơ cấp</h1>
+    <p class="subtitle">Nhập thông tin dùng chung một lần, sau đó chọn tab để tạo từng nội dung.</p>
+
+    <section class="card" aria-labelledby="shared-title">
+      <h2 id="shared-title">Thông tin dùng chung</h2>
+      <div class="shared-data">
+        <div>
+          <label for="sharedStartDate">📅 Ngày khai giảng</label>
+          <input type="date" id="sharedStartDate">
+          <p class="hint">Dùng cho cả bốn nội dung.</p>
+        </div>
+        <div>
+          <label for="sharedFormLink">🔗 Link form đăng ký</label>
+          <input type="url" id="sharedFormLink" placeholder="https://forms.gle/...">
+          <p class="hint">Dùng cho nội dung 1 và 2.</p>
+        </div>
+        <div>
+          <label for="sharedZoomLink">🔗 Link Zoom</label>
+          <input type="url" id="sharedZoomLink" placeholder="Dán link Zoom vào đây...">
+          <p class="hint">Dùng cho nội dung 3 và 4.</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="saveSharedData">💾 Lưu thông tin chung</button>
+        <button type="button" class="danger" id="clearSharedData">🗑️ Xóa cache chung</button>
+      </div>
+    </section>
+
+    <nav class="tabs" aria-label="Các loại thông báo">
+      <button class="tab-button active" data-tab="notice1" type="button">1. Lớp học thiền</button>
+      <button class="tab-button" data-tab="notice2" type="button">2. Cộng đồng Zalo</button>
+      <button class="tab-button" data-tab="notice31" type="button">3. Chào mừng nhóm</button>
+      <button class="tab-button" data-tab="notice32" type="button">4. Lịch học Zoom</button>
+    </nav>
+
+    <section id="notice1" class="tab-panel active card">
+      <h2>🎉 Tạo thông báo lớp học thiền</h2>
+      <label for="notice1Phones">📞 Số điện thoại liên hệ</label>
+      <input type="text" id="notice1Phones" value="0856.953.859 - 0396.023.239 - 0909.907.476">
+      <div class="actions">
+        <button type="button" id="notice1Generate">📄 Tạo nội dung thông báo</button>
+        <button type="button" class="secondary" id="notice1Copy">📋 Sao chép nội dung</button>
+      </div>
+      <div id="notice1Output" class="output" aria-live="polite" placeholder="Nội dung thông báo sẽ hiện ở đây..."></div>
+    </section>
+
+    <section id="notice2" class="tab-panel card">
+      <h2>🧘‍♀️ Tạo nội dung lớp học Trường Sinh Học</h2>
+      <label for="notice2CourseCode">📘 Tên khóa học (ví dụ: 1.41)</label>
+      <input type="text" id="notice2CourseCode" placeholder="1.41">
+      <div class="actions">
+        <button type="button" id="notice2Generate">📄 Tạo nội dung thông báo</button>
+        <button type="button" class="secondary" id="notice2Copy">📋 Sao chép nội dung</button>
+      </div>
+      <div id="notice2Output" class="output" aria-live="polite"></div>
+    </section>
+
+    <section id="notice31" class="tab-panel card">
+      <h2>👋 Tạo thông báo chào mừng nhóm Zalo</h2>
+      <div class="actions">
+        <button type="button" id="notice31Generate">📄 Tạo thông báo</button>
+        <button type="button" class="secondary" id="notice31Copy">📋 Sao chép nội dung</button>
+      </div>
+      <div id="notice31Output" class="output" aria-live="polite"></div>
+    </section>
+
+    <section id="notice32" class="tab-panel card">
+      <h2>📣 Tạo thông báo lịch học Zoom</h2>
+      <div class="form-grid">
+        <div>
+          <label for="notice32Time">⏰ Giờ bắt đầu</label>
+          <input type="time" id="notice32Time" value="19:30">
+        </div>
+        <div>
+          <label for="notice32Role">👥 Đối tượng</label>
+          <select id="notice32Role">
+            <option value="hocvien">Học viên</option>
+            <option value="duthinh">Dự thính</option>
+            <option value="gianghuan">Giảng huấn</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="notice32Generate">📝 Tạo thông báo</button>
+        <button type="button" class="secondary" id="notice32Copy">📋 Copy nội dung ra Zalo</button>
+        <button type="button" class="danger" id="notice32Clear">🗑️ Xóa dữ liệu riêng</button>
+      </div>
+      <div id="notice32Output" class="output" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script>
+    const sharedStartDate = document.getElementById("sharedStartDate");
+    const sharedFormLink = document.getElementById("sharedFormLink");
+    const sharedZoomLink = document.getElementById("sharedZoomLink");
+    const notice1Output = document.getElementById("notice1Output");
+    const notice2Output = document.getElementById("notice2Output");
+    const notice31Output = document.getElementById("notice31Output");
+    const notice32Output = document.getElementById("notice32Output");
+
+    function formatDate(date) {
+      return date.toLocaleDateString("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric"
+      });
+    }
+
+    function getStartDate() {
+      const value = sharedStartDate.value;
+      if (!value) {
+        return null;
+      }
+
+      const [year, month, day] = value.split("-").map(Number);
+      return new Date(year, month - 1, day);
+    }
+
+    function setError(output, message) {
+      output.textContent = message;
+      output.classList.add("error");
+    }
+
+    function setOutput(output, message) {
+      output.textContent = message;
+      output.classList.remove("error");
+    }
+
+    function saveSharedData() {
+      localStorage.setItem("soCapSharedStartDate", sharedStartDate.value);
+      localStorage.setItem("soCapSharedFormLink", sharedFormLink.value.trim());
+      localStorage.setItem("soCapSharedZoomLink", sharedZoomLink.value.trim());
+    }
+
+    function clearSharedData() {
+      localStorage.removeItem("soCapSharedStartDate");
+      localStorage.removeItem("soCapSharedFormLink");
+      localStorage.removeItem("soCapSharedZoomLink");
+
+      sharedStartDate.value = getTodayDate();
+      sharedFormLink.value = "";
+      sharedZoomLink.value = "";
+      alert("✅ Đã xóa cache thông tin chung.");
+    }
+
+    function copyOutput(output) {
+      const text = output.textContent.trim();
+      if (!text) {
+        alert("Vui lòng tạo thông báo trước.");
+        return;
+      }
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text)
+          .then(() => alert("✅ Đã sao chép nội dung!"))
+          .catch(() => alert("❌ Không thể sao chép nội dung."));
+        return;
+      }
+
+      const helper = document.createElement("textarea");
+      helper.value = text;
+      helper.style.position = "fixed";
+      helper.style.opacity = "0";
+      document.body.appendChild(helper);
+      helper.select();
+      try {
+        document.execCommand("copy");
+        alert("✅ Đã sao chép nội dung!");
+      } catch (error) {
+        alert("❌ Không thể sao chép nội dung.");
+      } finally {
+        document.body.removeChild(helper);
+      }
+    }
+
+    function requireSharedFields(output, needsForm, needsZoom) {
+      saveSharedData();
+      const startDate = getStartDate();
+      const formLink = sharedFormLink.value.trim();
+      const zoomLink = sharedZoomLink.value.trim();
+
+      if (!startDate || (needsForm && !formLink) || (needsZoom && !zoomLink)) {
+        setError(output, "⚠️ Vui lòng nhập đầy đủ thông tin dùng chung bắt buộc.");
+        return null;
+      }
+
+      return { startDate, formLink, zoomLink };
+    }
+
+    function generateNotice1() {
+      const shared = requireSharedFields(notice1Output, true, false);
+      const contactPhones = document.getElementById("notice1Phones").value.trim();
+      if (!shared || !contactPhones) {
+        setError(notice1Output, "⚠️ Vui lòng nhập đầy đủ thông tin.");
+        return;
+      }
+
+      const day1 = new Date(shared.startDate);
+      const day2 = new Date(day1);
+      day2.setDate(day1.getDate() + 1);
+      const day3 = new Date(day1);
+      day3.setDate(day1.getDate() + 2);
+      const day4 = new Date(day1);
+      day4.setDate(day1.getDate() + 3);
+      const deadline = new Date(day1);
+      deadline.setDate(day1.getDate() - 1);
+
+      setOutput(notice1Output, `🎉 KHÓA THIỀN DƯỠNG SINH TRƯỜNG SINH HỌC SƠ CẤP – ONLINE (KHÓA MỚI)
+
+Để tiếp nối sự thành công của các lớp online trước, và được sự cho phép của Trung Tâm Dưỡng Sinh – Viện Nghiên Cứu & Ứng Dụng Tiềm Năng Con Người, Ban Quản Lý Thiền Đường Nhất Tâm mở lớp sơ cấp khóa mới theo hình thức online (qua Zoom):
+
+🗓 Thời gian: ${formatDate(day1)} – ${formatDate(day4)}
+🔸 Khai giảng: 19:30 – 20:30 ngày ${formatDate(day1)}
+🔸 Học thiền: 19:30 – 21:15 từ ${formatDate(day2)} đến ${formatDate(day4)}
+🔗 Hình thức học: Online qua Zoom
+
+💫 CÁCH ĐĂNG KÝ (02 bước):
+1️⃣ Điền form đăng ký: ${shared.formLink}
+2️⃣ Kết bạn + Gửi ảnh qua Zalo: hoctruongsinhhoc (0856 953 859)  để BTC mời vào nhóm học
+
+❗ Lưu ý:
+- Tham gia Zoom trước 15 phút để ổn định chỗ ngồi & điểm danh
+- Ăn mặc lịch sự khi tham gia lớp học
+- Hạn chót đăng ký: 17:00 ngày ${formatDate(deadline)}
+- Lớp học hoàn toàn MIỄN PHÍ
+
+📞 Liên hệ: ${contactPhones}
+
+🎥 Hướng dẫn sử dụng Zoom:
+📱 Điện thoại: https://youtu.be/Sa41i-bEq5k
+💻 Máy tính: https://youtu.be/g-g3TIzRnNU
+
+🙏 Trân trọng kính mời quý học viên đăng ký tham gia!
+🧘 Ban Quản Lý Thiền Đường Nhất Tâm`);
+    }
+
+    function generateNotice2() {
+      const shared = requireSharedFields(notice2Output, true, false);
+      const courseCode = document.getElementById("notice2CourseCode").value.trim();
+      if (!shared || !courseCode) {
+        setError(notice2Output, "⚠️ Vui lòng nhập đầy đủ: khóa học, ngày bắt đầu và link form.");
+        return;
+      }
+
+      localStorage.setItem("soCapCourseCode", courseCode);
+      const days = [...Array(4)].map((_, index) => {
+        const date = new Date(shared.startDate);
+        date.setDate(date.getDate() + index);
+        return formatDate(date);
+      });
+      const deadline = new Date(shared.startDate);
+      deadline.setDate(deadline.getDate() - 1);
+
+      setOutput(notice2Output, `🎓 THÔNG TIN ĐĂNG KÝ
+Lớp Thiền Dưỡng sinh Trường Sinh Học Sơ Cấp - Khóa ${courseCode} (Online)
+🗓 Thời gian: 4 buổi tối từ ${days[0]} đến ${days[3]}
+
+💫💫💫 Học viên đăng ký tham gia theo 02 bước sau:
+
+🔹 Bước 1:
+Điền đầy đủ thông tin theo mẫu tại link đăng ký:
+👉 ${shared.formLink}
+
+🔹 Bước 2:
+Kết bạn + Gửi ảnh qua  ZALO của Ban Tổ Chức tại số: 0856 953 859 để BTC mời vào nhóm học.
+(tên Zalo: hoctruongsinhhoc)
+
+⏰ Hạn chót đăng ký và gửi hình ảnh: trước 17:00 ngày ${formatDate(deadline)}
+📌 Vui lòng hoàn tất đầy đủ và đúng hạn để Ban Tổ Chức sắp xếp lớp học chu đáo.
+
+🎥 Hướng dẫn cài đặt & sử dụng ZOOM để tham gia lớp học:
+
+📱 Trên điện thoại:
+👉 https://youtu.be/Sa41i-bEq5k
+
+💻 Trên máy tính:
+👉 https://youtu.be/g-g3TIzRnNU
+
+🙏 Trân trọng cảm ơn và hẹn gặp các Bác/Cô/Chú/Anh/Chị trong lớp học!
+Ban Tổ Chức – Thiền đường Nhất Tâm`);
+    }
+
+    function generateNotice31() {
+      const shared = requireSharedFields(notice31Output, false, true);
+      if (!shared) {
+        return;
+      }
+
+      const meditationDates = [];
+      for (let index = 1; index <= 3; index += 1) {
+        const date = new Date(shared.startDate);
+        date.setDate(date.getDate() + index);
+        meditationDates.push(date);
+      }
+
+      setOutput(notice31Output, `Xin chào tất cả các Bác, các cô, chú, anh, chị học viên :) đã đăng ký thành công
+Như thông tin lúc đăng ký, học viên vui lòng cài phần mềm ZOOM trên điện thoại sẵn và tập làm quen nhé!, 
+Để đảm bảo cho buổi học sắp tới được chu đáo, Những học viên nào chưa quen sử dụng ZOOM thì vui lòng chat lên đây để BGH liên hệ hướng dẫn nhé!
+
+Các bước cài đặt Zoom và sử dụng để tham gia cuộc họp:
+1. Vào CH Play nếu là iPhone thì vào Apple Store
+2. Gõ ZOOM
+3. Nhấn tải về
+4. Sau khi tải xong nhấn chọn cài đặt
+5. Vào nhóm ZALO nhấn chọn link tham gia Zoom
+6. Nhập số thứ tự + tên đăng nhập
+7. Chọn tham gia bằng Zoom
+8. Chờ hệ thống kết nối
+9. Chọn chấp nhận/đã hiểu/đồng ý với tất cả thông báo từ Zoom
+
+📺 Clip hướng dẫn sử dụng ZOOM trên điện thoại: https://youtu.be/Sa41i-bEq5k
+💻 Trên máy tính: https://youtu.be/g-g3TIzRnNU
+
+📆 *Lịch học cụ thể như sau*:
+
+🔹 Ngày ${formatDate(shared.startDate)}: Khai giảng
+- Thông báo trên ZALO: Link Zoom
+- Thông báo danh sách học viên + số thứ tự
+- 19:30 mở Zoom, điểm danh và bắt đầu Khai giảng
+- Thông báo nội quy lớp học (3 buổi)
+- Những lưu ý cần chuẩn bị khi tham gia lớp học
+- Hỏi đáp
+
+🔹 Thiền tập ${meditationDates.map(formatDate).join(", ")}
+- 19:30 mở Zoom, điểm danh và bắt đầu thiền tập
+
+🎯 Cả nhà mình lưu ý giúp con nhé!
+
+🔗 B1. Nhấn vào link Zoom: ${shared.zoomLink}
+🧾 B2. Nhập thông tin gồm số thứ tự + họ tên
+➡️ B3. Nhấn Tham gia bằng Zoom
+☑️ B4. Chọn “đã hiểu” hoặc “cho phép” nếu có yêu cầu hiển thị.`);
+    }
+
+    function generateNotice32() {
+      const shared = requireSharedFields(notice32Output, false, true);
+      if (!shared) {
+        return;
+      }
+
+      const time = document.getElementById("notice32Time").value;
+      const role = document.getElementById("notice32Role").value;
+      if (!time) {
+        setError(notice32Output, "⚠️ Vui lòng chọn giờ bắt đầu.");
+        return;
+      }
+
+      localStorage.setItem("soCapZoomTime", time);
+      localStorage.setItem("soCapZoomRole", role);
+      const day1 = formatDate(shared.startDate);
+      const day2Date = new Date(shared.startDate);
+      day2Date.setDate(day2Date.getDate() + 1);
+      const day4Date = new Date(shared.startDate);
+      day4Date.setDate(day4Date.getDate() + 3);
+      const day2 = formatDate(day2Date);
+      const day4 = formatDate(day4Date);
+      const isStudent = role === "hocvien";
+      const isListener = role === "duthinh";
+      const audience = isStudent ? "học viên" : isListener ? "dự thính" : "giảng huấn";
+      const intro = !isListener
+        ? `📜 Đây là danh sách ${isStudent ? "học viên tham gia khoá học" : "học viên tham gia khoá học và giảng huấn hỗ trợ lớp học"} kèm các nội dung sau:`
+        : "";
+      const login = isStudent
+        ? `  🔗 B1. Nhấn vào link Zoom: ${shared.zoomLink}
+  🧾 B2. Nhập số thứ tự và họ tên (ví dụ: 05_Nguyễn Văn A)
+  ➡️ B3. Nhấn Tham gia bằng Zoom
+  ☑️ B4. Chọn "đã hiểu" hoặc "cho phép" nếu có yêu cầu hiển thị.`
+        : isListener
+          ? `  🔗 B1. Nhấn vào link Zoom: ${shared.zoomLink}
+  🧾 B2. Nhập họ tên theo cú pháp tshx_họ tên (ví dụ: tsh1_Nguyễn Văn A ⇒ Nguyễn Văn A là học viên cấp 1)
+  ➡️ B3. Nhấn Tham gia bằng Zoom
+  ☑️ B4. Chọn "đã hiểu" hoặc "cho phép" nếu có yêu cầu hiển thị.`
+          : `  🔗 B1. Nhấn vào link Zoom: ${shared.zoomLink}
+  🧾 B2. Nhập tên Giảng Huấn (ví dụ: GHB2_Nguyễn Văn A)
+  ➡️ B3. Nhấn Tham gia bằng Zoom
+  ☑️ B4. Chọn "đã hiểu" hoặc "cho phép" nếu có yêu cầu hiển thị.`;
+      const opening = !isListener
+        ? `
+📌 Ngày ${day1} - Khai Giảng:
+  - ⏰ ${time} mở ZOOM + điểm danh và bắt đầu Khai Giảng
+    + 📖 Thông báo nội quy lớp học (3 ngày)
+    + 🧘‍♀️ Những lưu ý cần chuẩn bị khi tham gia lớp học
+    + ❓ Hỏi đáp
+    `
+        : "";
+      const closing = isStudent || isListener
+        ? "Cả nhà mình lưu ý giúp con nhé."
+        : "Cuối buổi học tất cả Giảng Huấn lưu lại họp 5 - 10 phút. Cả nhà mình lưu ý giúp con nhé.";
+
+      const notice = `🙏 Gửi Các bác, cô chú, anh chị ${audience}:
+
+  ${intro}
+
+🔗 1. Link Zoom tham gia lớp:
+${shared.zoomLink}
+
+👤 2. Cách đăng nhập Zoom:
+${login}
+
+📅 3. Thông tin lớp học:
+${opening}
+🧘 Từ ngày ${day2} đến ${day4} - Thiền tập 03 ngày:
+  - ⏰ Mỗi ngày lúc ${time} mở ZOOM + điểm danh và bắt đầu học
+
+🔔 ${closing}`;
+      setOutput(notice32Output, notice);
+      localStorage.setItem("soCapZoomLastNotice", notice);
+    }
+
+    function loadSavedData() {
+      sharedStartDate.value = localStorage.getItem("soCapSharedStartDate") || getTodayDate();
+      sharedFormLink.value = localStorage.getItem("soCapSharedFormLink") || "";
+      sharedZoomLink.value = localStorage.getItem("soCapSharedZoomLink") || "";
+      document.getElementById("notice2CourseCode").value =
+        localStorage.getItem("soCapCourseCode") || "";
+      document.getElementById("notice32Time").value =
+        localStorage.getItem("soCapZoomTime") || "19:30";
+      document.getElementById("notice32Role").value =
+        localStorage.getItem("soCapZoomRole") || "hocvien";
+      const lastNotice = localStorage.getItem("soCapZoomLastNotice");
+      if (lastNotice) {
+        notice32Output.textContent = lastNotice;
+      }
+    }
+
+    function getTodayDate() {
+      const today = new Date();
+      return new Date(today.getTime() - today.getTimezoneOffset() * 60000)
+        .toISOString()
+        .split("T")[0];
+    }
+
+    function clearNotice32Data() {
+      localStorage.removeItem("soCapZoomTime");
+      localStorage.removeItem("soCapZoomRole");
+      localStorage.removeItem("soCapZoomLastNotice");
+      document.getElementById("notice32Time").value = "19:30";
+      document.getElementById("notice32Role").value = "hocvien";
+      notice32Output.textContent = "";
+      notice32Output.classList.remove("error");
+      alert("✅ Đã xóa dữ liệu riêng của tab lịch học Zoom.");
+    }
+
+    document.querySelectorAll(".tab-button").forEach((button) => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".tab-button").forEach((item) => {
+          item.classList.toggle("active", item === button);
+        });
+        document.querySelectorAll(".tab-panel").forEach((panel) => {
+          panel.classList.toggle("active", panel.id === button.dataset.tab);
+        });
+      });
+    });
+
+    document.getElementById("notice1Generate").addEventListener("click", generateNotice1);
+    document.getElementById("notice1Copy").addEventListener("click", () => copyOutput(notice1Output));
+    document.getElementById("notice2Generate").addEventListener("click", generateNotice2);
+    document.getElementById("notice2Copy").addEventListener("click", () => copyOutput(notice2Output));
+    document.getElementById("notice2CourseCode").addEventListener("input", (event) => {
+      localStorage.setItem("soCapCourseCode", event.target.value);
+    });
+    document.getElementById("notice31Generate").addEventListener("click", generateNotice31);
+    document.getElementById("notice31Copy").addEventListener("click", () => copyOutput(notice31Output));
+    document.getElementById("notice32Generate").addEventListener("click", generateNotice32);
+    document.getElementById("notice32Copy").addEventListener("click", () => copyOutput(notice32Output));
+    document.getElementById("notice32Clear").addEventListener("click", clearNotice32Data);
+    document.getElementById("saveSharedData").addEventListener("click", () => {
+      saveSharedData();
+      alert("✅ Đã lưu thông tin chung.");
+    });
+    document.getElementById("clearSharedData").addEventListener("click", clearSharedData);
+    [sharedStartDate, sharedFormLink, sharedZoomLink].forEach((field) => {
+      field.addEventListener("input", saveSharedData);
+      field.addEventListener("change", saveSharedData);
+    });
+    loadSavedData();
+  </script>
+</body>
+</html>

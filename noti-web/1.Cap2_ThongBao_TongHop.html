@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thông báo Cấp 2 - Tổng hợp</title>
+  <style>
+    :root {
+      --primary: #245b9e;
+      --primary-dark: #174379;
+      --background: #f3f6fa;
+      --card: #fff;
+      --border: #d7e0ea;
+      --muted: #5d6b7a;
+      --success: #18794e;
+      --danger: #b42318;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      color: #233142;
+      background: var(--background);
+      font-family: "Segoe UI", Arial, sans-serif;
+      line-height: 1.55;
+    }
+
+    .container { max-width: 1100px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; color: var(--primary-dark); font-size: 26px; }
+    h2 { margin-top: 0; color: var(--primary-dark); font-size: 21px; }
+    h3 { color: var(--primary-dark); }
+    .subtitle { margin: 0 0 18px; color: var(--muted); }
+
+    .card, .output-card {
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--card);
+      box-shadow: 0 2px 8px rgba(34, 64, 96, .06);
+    }
+
+    .shared-data {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+
+    input {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 10px;
+      border: 1px solid #b9c7d6;
+      border-radius: 7px;
+      font: inherit;
+    }
+
+    input:focus {
+      outline: 2px solid rgba(36, 91, 158, .2);
+      border-color: var(--primary);
+    }
+
+    .hint, .status {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .status { min-height: 20px; color: var(--success); }
+    .status.error { color: var(--danger); }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 15px; }
+
+    button {
+      padding: 9px 14px;
+      border: 0;
+      border-radius: 7px;
+      color: #fff;
+      background: var(--primary);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover { background: var(--primary-dark); }
+    button.secondary { color: #26384b; background: #e6edf5; }
+    button.secondary:hover { background: #d5e0ec; }
+    button.danger { background: #b42318; }
+    button.danger:hover { background: #8f1d14; }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+      padding: 6px;
+      border-radius: 10px;
+      background: #dfe9f4;
+    }
+
+    .tab-button {
+      flex: 1 1 190px;
+      color: #294560;
+      background: transparent;
+    }
+
+    .tab-button.active {
+      color: #fff;
+      background: var(--primary);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .date-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .date-item {
+      padding: 10px 12px;
+      border-left: 4px solid var(--primary);
+      background: #edf4fb;
+    }
+
+    .date-item strong { display: block; color: var(--primary-dark); }
+    .outputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .output-card { margin-top: 15px; }
+    .output {
+      min-height: 160px;
+      padding: 12px;
+      border: 1px dashed #aebdcb;
+      border-radius: 8px;
+      background: #fbfcfe;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .footer-note {
+      margin-top: 15px;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      body { padding: 12px; }
+      h1 { font-size: 22px; }
+      .card, .output-card { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>📢 Thông báo lớp Trung cấp (Cấp 2)</h1>
+    <p class="subtitle">Công cụ tổng hợp thông báo 3 ngày học và hướng dẫn Zoom</p>
+
+    <section class="card" aria-labelledby="shared-title">
+      <h2 id="shared-title">Thông tin dùng chung</h2>
+      <div class="shared-data">
+        <div>
+          <label for="startDate">📅 Ngày bắt đầu học</label>
+          <input id="startDate" type="date">
+          <p class="hint">Nếu chưa có cache, mặc định là ngày hiện tại.</p>
+        </div>
+        <div>
+          <label for="studyTime">⏰ Giờ học</label>
+          <input id="studyTime" type="time" value="19:30">
+        </div>
+        <div>
+          <label for="zoomLink">🔗 Link Zoom</label>
+          <input id="zoomLink" type="url" placeholder="https://zoom.us/j/...">
+        </div>
+        <div>
+          <label for="registrationLink">📝 Link đăng ký</label>
+          <input id="registrationLink" type="url" placeholder="https://forms.gle/...">
+        </div>
+      </div>
+      <div id="saveStatus" class="status" role="status"></div>
+      <div class="actions">
+        <button type="button" onclick="saveData()">💾 Lưu cache</button>
+        <button type="button" class="secondary" onclick="clearData()">🗑 Xóa dữ liệu đã lưu</button>
+      </div>
+    </section>
+
+    <nav class="tabs" aria-label="Các loại thông báo">
+      <button type="button" class="tab-button active" data-tab="registration">Đăng ký &amp; chuẩn bị</button>
+      <button type="button" class="tab-button" data-tab="students">Thông báo học viên</button>
+      <button type="button" class="tab-button" data-tab="teachers">Thông báo Giảng huấn</button>
+      <button type="button" class="tab-button" data-tab="welcome">Chào mừng &amp; Zoom</button>
+    </nav>
+
+    <section id="registration" class="tab-panel active card">
+      <h2>Đăng ký &amp; chuẩn bị</h2>
+      <p>Thông báo hạn chót để học viên hoàn tất các yêu cầu trước khi bắt đầu 3 ngày học.</p>
+      <div class="date-summary" id="registrationDates"></div>
+      <div class="actions">
+        <button type="button" onclick="generateRegistration()">📄 Tạo thông báo</button>
+        <button type="button" class="secondary" onclick="copyOutput('registrationOutput')">📋 Copy</button>
+      </div>
+      <div class="output-card">
+        <div id="registrationOutput" class="output">Nội dung thông báo sẽ hiện ở đây.</div>
+      </div>
+    </section>
+
+    <section id="students" class="tab-panel card">
+      <h2>Thông báo học viên</h2>
+      <div class="date-summary" id="studentDates"></div>
+      <div class="actions">
+        <button type="button" onclick="generateStudentNotices()">📄 Tạo thông báo</button>
+      </div>
+      <div class="outputs">
+        <div class="output-card">
+          <h3>1. Bản đầy đủ</h3>
+          <div id="studentFullOutput" class="output">Nội dung thông báo sẽ hiện ở đây.</div>
+          <button type="button" onclick="copyOutput('studentFullOutput')">📋 Copy</button>
+        </div>
+        <div class="output-card">
+          <h3>2. Bản rút gọn</h3>
+          <div id="studentShortOutput" class="output">Nội dung thông báo sẽ hiện ở đây.</div>
+          <button type="button" onclick="copyOutput('studentShortOutput')">📋 Copy</button>
+        </div>
+        <div class="output-card">
+          <h3>3. Học viên dự thính</h3>
+          <div id="studentObserverOutput" class="output">Nội dung thông báo sẽ hiện ở đây.</div>
+          <button type="button" onclick="copyOutput('studentObserverOutput')">📋 Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="teachers" class="tab-panel card">
+      <h2>Thông báo Giảng huấn</h2>
+      <div class="date-summary" id="teacherDates"></div>
+      <div class="actions">
+        <button type="button" onclick="generateTeacherNotice()">📄 Tạo thông báo</button>
+        <button type="button" class="secondary" onclick="copyOutput('teacherOutput')">📋 Copy</button>
+      </div>
+      <div class="output-card">
+        <div id="teacherOutput" class="output">Nội dung thông báo sẽ hiện ở đây.</div>
+      </div>
+    </section>
+
+    <section id="welcome" class="tab-panel card">
+      <h2>Chào mừng &amp; hướng dẫn Zoom</h2>
+      <div class="date-summary" id="welcomeDates"></div>
+      <div class="actions">
+        <button type="button" onclick="generateWelcomeNotice()">📄 Tạo thông báo</button>
+        <button type="button" class="secondary" onclick="copyOutput('welcomeOutput')">📋 Copy</button>
+      </div>
+      <div class="output-card">
+        <div id="welcomeOutput" class="output">Nội dung thông báo sẽ hiện ở đây.</div>
+      </div>
+    </section>
+
+    <p class="footer-note">Dữ liệu chỉ được lưu trong trình duyệt trên thiết bị này.</p>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "cap2ThongBaoTongHop";
+    const fields = ["startDate", "studyTime", "zoomLink", "registrationLink"];
+
+    function localDateInputValue(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function parseInputDate(value) {
+      const parts = value.split("-").map(Number);
+      if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+      const date = new Date(parts[0], parts[1] - 1, parts[2]);
+      return Number.isNaN(date.getTime()) ? null : date;
+    }
+
+    function addDays(date, amount) {
+      const result = new Date(date);
+      result.setDate(result.getDate() + amount);
+      return result;
+    }
+
+    function formatDate(date) {
+      return `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`;
+    }
+
+    function getData() {
+      const startDate = parseInputDate(document.getElementById("startDate").value);
+      return {
+        startDate,
+        studyTime: document.getElementById("studyTime").value || "19:30",
+        zoomLink: document.getElementById("zoomLink").value.trim(),
+        registrationLink: document.getElementById("registrationLink").value.trim()
+      };
+    }
+
+    function getSchedule() {
+      const data = getData();
+      if (!data.startDate) return null;
+      return {
+        preparation: addDays(data.startDate, -1),
+        day1: data.startDate,
+        day2: addDays(data.startDate, 1),
+        day3: addDays(data.startDate, 2)
+      };
+    }
+
+    function dateSummaryHtml(schedule) {
+      if (!schedule) return "<div class=\"date-item\">Vui lòng chọn ngày bắt đầu học.</div>";
+      return `
+        <div class="date-item"><strong>Hạn chót chuẩn bị</strong>${formatDate(schedule.preparation)}</div>
+        <div class="date-item"><strong>Ngày học 1</strong>${formatDate(schedule.day1)}</div>
+        <div class="date-item"><strong>Ngày học 2</strong>${formatDate(schedule.day2)}</div>
+        <div class="date-item"><strong>Ngày học 3</strong>${formatDate(schedule.day3)}</div>
+      `;
+    }
+
+    function updateDateSummaries() {
+      const html = dateSummaryHtml(getSchedule());
+      ["registrationDates", "studentDates", "teacherDates", "welcomeDates"]
+        .forEach(id => document.getElementById(id).innerHTML = html);
+    }
+
+    function setStatus(message, isError) {
+      const status = document.getElementById("saveStatus");
+      status.textContent = message;
+      status.classList.toggle("error", Boolean(isError));
+      window.clearTimeout(setStatus.timer);
+      setStatus.timer = window.setTimeout(() => { status.textContent = ""; }, 3000);
+    }
+
+    function saveData(showMessage = true) {
+      const data = {};
+      fields.forEach(id => { data[id] = document.getElementById(id).value; });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      updateDateSummaries();
+      if (showMessage) setStatus("✅ Đã lưu dữ liệu vào cache của trình duyệt.", false);
+    }
+
+    function loadData() {
+      let saved = {};
+      try {
+        saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      } catch (error) {
+        setStatus("Không thể đọc cache cũ. Dữ liệu mặc định đã được dùng.", true);
+      }
+
+      fields.forEach(id => {
+        if (typeof saved[id] === "string") document.getElementById(id).value = saved[id];
+      });
+
+      if (!document.getElementById("startDate").value) {
+        document.getElementById("startDate").value = localDateInputValue(new Date());
+      }
+      if (!document.getElementById("studyTime").value) {
+        document.getElementById("studyTime").value = "19:30";
+      }
+      updateDateSummaries();
+    }
+
+    function clearData() {
+      localStorage.removeItem(STORAGE_KEY);
+      document.getElementById("startDate").value = localDateInputValue(new Date());
+      document.getElementById("studyTime").value = "19:30";
+      document.getElementById("zoomLink").value = "";
+      document.getElementById("registrationLink").value = "";
+      updateDateSummaries();
+      setStatus("✅ Đã xóa cache và đưa ngày về ngày hiện tại.", false);
+    }
+
+    function validateData(requireZoom, requireRegistration) {
+      const data = getData();
+      if (!data.startDate) {
+        setStatus("Vui lòng nhập ngày bắt đầu học hợp lệ.", true);
+        return null;
+      }
+      if (requireZoom && !data.zoomLink) {
+        setStatus("Vui lòng nhập link Zoom.", true);
+        return null;
+      }
+      if (requireRegistration && !data.registrationLink) {
+        setStatus("Vui lòng nhập link đăng ký.", true);
+        return null;
+      }
+      saveData(false);
+      return { data, schedule: getSchedule() };
+    }
+
+    function generateRegistration() {
+      const result = validateData(false, true);
+      if (!result) return;
+      const { data, schedule } = result;
+      document.getElementById("registrationOutput").textContent =
+`📢 THÔNG BÁO ĐĂNG KÝ LỚP TRUNG CẤP (CẤP 2)
+
+📚 Lớp học gồm 03 ngày liên tiếp:
+🗓 Ngày 1: ${formatDate(schedule.day1)}
+🗓 Ngày 2: ${formatDate(schedule.day2)}
+🗓 Ngày 3: ${formatDate(schedule.day3)}
+
+📌 Vui lòng hoàn tất trước 17:00 ngày ${formatDate(schedule.preparation)}:
+1. Đăng ký tham gia lớp học.
+2. Tham gia Cộng đồng Hòa Trường: https://zalo.me/g/etsgvu899
+3. Hoàn thành kiểm tra 40 phút thiền tập trong thời gian sinh hoạt Hòa Trường hằng ngày tại Cộng đồng Hòa Trường, vào lúc 19:30.
+
+👉 Đăng ký tại: ${data.registrationLink}
+
+🙏 Trân trọng cảm ơn và hẹn gặp các Bác/ Cô/ Chú/ Anh Chị học viên trong lớp học!
+Ban Tổ Chức – Thiền đường Nhất Tâm`;
+    }
+
+    function commonZoomInstructions(link, teacher, reminderText = "Lưu ý: Vào Zoom sớm trước 15 phút giúp con nhé.") {
+      const nameRule = teacher
+        ? "nhập thông tin gồm GH + họ tên (ví dụ: GHB2_Nguyễn Văn A)"
+        : "nhập thông tin gồm số thứ tự + họ tên";
+      const reminder = reminderText ? `${reminderText}\n\n` : "";
+      return `${reminder}CÁC BƯỚC VÀO ZOOM:
+
+🔹 B1: Nhấn vào link: 👉 ${link}
+🔹 B2: ${nameRule}.
+🔹 B3: Nhấn "Tham gia bằng Zoom".
+🔹 B4: Chọn "Đã hiểu", "Chấp nhận", "Đồng ý" hoặc "Cho phép" nếu có yêu cầu.`;
+    }
+
+    function observerZoomInstructions(link) {
+      return `CÁC BƯỚC VÀO ZOOM:
+🔹 B1: Nhấn vào link: 👉 ${link}
+🔹 B2: Tại phần tên đăng nhập, nhập cấp học + họ tên:
+   • Cấp 2: TSH2+Họ tên
+   • Cấp 3: TSH3+Họ tên
+   • Cấp 4: TSH4+Họ tên
+🔹 B3: Nhấn "Tham gia bằng Zoom".
+🔹 B4: Chọn "Đã hiểu", "Chấp nhận", "Đồng ý" hoặc "Cho phép" nếu có yêu cầu.`;
+    }
+
+    function scheduleLines(schedule, time) {
+      return `🗓 Ngày 1: ${formatDate(schedule.day1)}
+🕢 ${time} mở Zoom, điểm danh và bắt đầu học
+
+🗓 Ngày 2: ${formatDate(schedule.day2)}
+🕢 ${time} mở Zoom, điểm danh và tiếp tục học
+
+🗓 Ngày 3: ${formatDate(schedule.day3)}
+🕢 ${time} mở Zoom, điểm danh và hoàn thành chương trình`;
+    }
+
+    function generateStudentNotices() {
+      const result = validateData(true, false);
+      if (!result) return;
+      const { data, schedule } = result;
+      const full = `📢 THÔNG TIN LỚP TRUNG CẤP (CẤP 2)
+
+${scheduleLines(schedule, data.studyTime)}
+
+🧘 Nội dung: Thiền tập 03 ngày
+
+${commonZoomInstructions(data.zoomLink, false, "Lưu ý: Nên vào Zoom sớm trước 15 phút để ổn định chỗ ngồi")}
+
+🎉 Chúc lớp học an lạc và thiền tập tinh tấn 🙏
+Ban Tổ Chức – Thiền đường Nhất Tâm`;
+      document.getElementById("studentFullOutput").textContent = full;
+      document.getElementById("studentShortOutput").textContent =
+`📢 LỚP TRUNG CẤP (CẤP 2)
+
+🗓 Học 03 ngày: ${formatDate(schedule.day1)} - ${formatDate(schedule.day3)}
+🕢 ${data.studyTime} mở Zoom và điểm danh mỗi ngày
+
+🔗 Link Zoom: ${data.zoomLink}
+📌 Vui lòng vào sớm trước 15 phút.
+
+🎉 Chúc lớp học an lạc và thiền tập tinh tấn 🙏
+Ban Tổ Chức – Thiền đường Nhất Tâm`;
+      generateObserverNotice(result);
+    }
+
+    function generateObserverNotice(result = validateData(true, false)) {
+      if (!result) return;
+      const { data, schedule } = result;
+      document.getElementById("studentObserverOutput").textContent =
+`📢 THÔNG BÁO HỌC VIÊN DỰ THÍNH LỚP TRUNG CẤP (CẤP 2)
+
+🗓 Lớp học diễn ra trong 03 ngày:
+${formatDate(schedule.day1)} - ${formatDate(schedule.day3)}
+🕢 Giờ học: ${data.studyTime}
+
+${observerZoomInstructions(data.zoomLink)}
+
+🎉 Chúc lớp học an lạc và thiền tập tinh tấn 🙏
+Ban Tổ Chức – Thiền đường Nhất Tâm`;
+    }
+
+    function generateTeacherNotice() {
+      const result = validateData(true, false);
+      if (!result) return;
+      const { data, schedule } = result;
+      document.getElementById("teacherOutput").textContent =
+`📢 THÔNG TIN LỚP TRUNG CẤP (CẤP 2) - GIẢNG HUẤN
+
+${scheduleLines(schedule, data.studyTime)}
+
+🧘 Nội dung: Thiền tập 03 ngày
+
+${commonZoomInstructions(data.zoomLink, true)}
+
+🎉 Chúc lớp học an lạc và thiền tập tinh tấn 🙏`;
+    }
+
+    function generateWelcomeNotice() {
+      const result = validateData(true, false);
+      if (!result) return;
+      const { data, schedule } = result;
+      document.getElementById("welcomeOutput").textContent =
+`📘 CHÀO MỪNG CÁC BÁC/CÔ/CHÚ/ANH CHỊ ĐẾN VỚI LỚP TRUNG CẤP (CẤP 2)
+
+Lớp học diễn ra trong 03 ngày:
+🗓 ${formatDate(schedule.day1)} - ${formatDate(schedule.day3)}
+🕢 Giờ học: ${data.studyTime}
+
+${commonZoomInstructions(data.zoomLink, false, "")}
+
+🎉 Chúc các Bác/ Cô/ Chú/ Anh Chị học viên học tập an lạc và tinh tấn 🙏
+Ban Tổ Chức – Thiền đường Nhất Tâm`;
+    }
+
+    async function copyOutput(id) {
+      const text = document.getElementById(id).textContent.trim();
+      if (!text || text.includes("Nội dung thông báo sẽ hiện")) {
+        setStatus("Vui lòng tạo nội dung trước khi copy.", true);
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (error) {
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand("copy");
+        textarea.remove();
+      }
+      setStatus("✅ Đã copy nội dung vào bộ nhớ tạm.", false);
+    }
+
+    document.querySelectorAll(".tab-button").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".tab-button").forEach(item => item.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(panel => panel.classList.remove("active"));
+        button.classList.add("active");
+        document.getElementById(button.dataset.tab).classList.add("active");
+      });
+    });
+
+    fields.forEach(id => {
+      document.getElementById(id).addEventListener("change", () => {
+        saveData(false);
+        updateDateSummaries();
+      });
+      document.getElementById(id).addEventListener("input", () => {
+        saveData(false);
+        updateDateSummaries();
+      });
+    });
+
+    loadData();
+  </script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thông báo Thiền Đường Nhất Tâm - Cấp 2</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+
+    .container {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+    }
+
+    h1 {
+      color: #006600;
+      text-align: center;
+    }
+
+    .preview {
+      white-space: pre-wrap;
+      background: #fafafa;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 15px;
+      line-height: 1.5;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-bottom: 15px;
+      background: #0084ff;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #006fd6;
+    }
+
+    #status {
+      text-align: center;
+      color: green;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>🧘‍♀️ Thông báo Thiền Đường Nhất Tâm - Cấp 2</h1>
+
+  <button onclick="copyToZalo()">
+    📋 Copy 1 tin nhắn qua Zalo
+  </button>
+
+  <div id="status"></div>
+
+  <div class="preview" id="output"></div>
+
+</div>
+
+<script>
+
+const content = `🧘‍♀️ ĐIỀU KIỆN THAM DỰ KHÓA HỌC TRUNG CẤP TĂNG CƯỜNG (CẤP 3)
+
+✅ Thiền tập đều mỗi ngày
+✅ Phải đặt tay làm bệnh để nối đủ 6 Luân Xa
+✅ Phải ngồi tập được 60 phút
+✅ Quá trình tập luyện đã tự giải quyết được 75% bệnh
+✅ Học viên cấp 2 tối thiểu 2 tháng trở lên
+
+Link hướng dẫn đặt tay trợ bệnh dành cho học viên cấp 2:
+https://youtu.be/wWYYPb1m6_g`;
+
+
+// Hiển thị nội dung
+document.getElementById("output").innerText = content;
+
+
+// Copy toàn bộ thành 1 tin nhắn
+async function copyToZalo() {
+
+  try {
+
+    await navigator.clipboard.writeText(content);
+
+    document.getElementById("status").innerText =
+      "✅ Đã copy toàn bộ thành 1 tin nhắn. Mở Zalo và Ctrl + V.";
+
+  } catch (error) {
+
+    const textarea = document.createElement("textarea");
+
+    textarea.value = content;
+    document.body.appendChild(textarea);
+
+    textarea.select();
+    document.execCommand("copy");
+
+    document.body.removeChild(textarea);
+
+    document.getElementById("status").innerText =
+      "✅ Đã copy toàn bộ thành 1 tin nhắn. Mở Zalo và Ctrl + V.";
+  }
+}
+
+</script>
+
+</body>
+</html>
